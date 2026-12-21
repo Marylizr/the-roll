@@ -1,0 +1,94 @@
+.hero {
+  position:relative;
+  display:grid;
+  justify-items:center;
+  align-content:center;
+  justify-content:center;
+  gap:clamp(.65rem,2.4svh,1.8rem);
+  min-height:calc(100svh - 72px);
+  padding:clamp(.7rem,2.5svh,1.8rem) .7rem clamp(1.25rem,3svh,2.3rem);
+  isolation:isolate;
+  overflow:hidden;
+  background:
+    radial-gradient(circle, rgb(220 184 127 / .21) .65px, transparent .95px) 0 0 / 8px 8px,
+    radial-gradient(ellipse at 50% 44%, #201a15 0%, #11100f 54%, #0e0e0e 85%),
+    #0e0e0e;
+}
+.stage {
+  --stage-size: min(94vw, 74svh, 610px);
+  width:var(--stage-size);
+  aspect-ratio:1;
+  position:relative;
+  display:grid;
+  place-items:center;
+}
+.platter {
+  object-fit:contain;
+  transform-origin:50% 50%;
+  animation:plate-enter 3.8s cubic-bezier(.16,.76,.19,1) both;
+}
+.center {
+  position:relative;
+  display:grid;
+  justify-items:center;
+  align-content:center;
+  width:48%;
+  transform:translateY(2.4%);
+  aspect-ratio:1;
+  z-index:1;
+  border-radius:50%;
+}
+.brand { width:82%; margin:0; line-height:0; }
+.wordmark {
+  display:block;
+  width:100%;
+  height:auto;
+  animation:type-mark 1.15s .32s steps(7,end) both;
+}
+.welcome {
+  color:#e7d2ab;
+  text-transform:uppercase;
+  letter-spacing:.27em;
+  font-size:clamp(.62rem,2.4vw,1.25rem);
+  margin:0 -.27em 0 0;
+  animation:welcome-enter .85s 1.4s cubic-bezier(.2,.8,.2,1) both;
+}
+.actions {
+  z-index:1;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:clamp(.45rem,2vw,1rem);
+  width:min(440px,calc(100vw - 28px));
+}
+.actions a {
+  text-align:center;
+  letter-spacing:.02em;
+  padding-inline:clamp(.3rem,2vw,.9rem);
+  border-radius:8px;
+  min-height:48px;
+  font-size:clamp(.76rem,3vw,.95rem);
+}
+@keyframes plate-enter { from { transform:rotate(-132deg); } to { transform:rotate(0); } }
+@keyframes type-mark { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
+@keyframes welcome-enter { from { opacity:0; transform:translateY(.55rem); filter:blur(4px); } to { opacity:1; transform:none; filter:none; } }
+@media (max-width:640px) {
+  .hero { min-height:min(480px, calc(100svh - 65px)); gap:clamp(2rem,8vw,2.7rem); }
+  .stage { --stage-size:min(58vw, 55svh, 330px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .platter,.wordmark,.welcome { animation:none; }
+}
+
+/* The set and the turning plate share the same high-resolution source. */
+.scene {
+  position:absolute;
+  pointer-events:none;
+  width:200%;
+  height:133.59%;
+  left:-50%;
+  top:-14.0625%;
+  mask-image:linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent),
+             linear-gradient(180deg, transparent, #000 6%, #000 88%, transparent);
+  mask-composite:intersect;
+}
+.scene img { object-fit:fill; }

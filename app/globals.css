@@ -265,3 +265,9 @@ p, li {
     scroll-behavior: auto !important;
   }
 }
+
+.roll-dot-field {
+  background:
+    radial-gradient(circle, rgb(220 184 127 / .21) .65px, transparent .95px) 0 0 / 8px 8px,
+    #0e0e0e;
+}

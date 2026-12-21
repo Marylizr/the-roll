@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
-const BANNER = "/banner-new.png";
+import RollHero from "@/components/RollHero";
 const LOGO_COLOR = "/logo-darkBG.webp";
 const SUSHI =
   "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_800/v1760377303/sushi2_ru7cgk.png";
@@ -23,12 +23,6 @@ function useInView(threshold = 0.15) {
 }
 
 export default function Home() {
-  const [play, setPlay] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setPlay(true), 100);
-    return () => clearTimeout(t);
-  }, []);
-
   const ambiance = useInView();
   const text = useInView();
   const colLeft = useInView();
@@ -36,45 +30,10 @@ export default function Home() {
 
   return (
     <section className="w-full overflow-hidden">
-      {/* ===== HERO — full viewport ===== */}
-      <div className="relative w-full overflow-hidden" style={{ height: "100svh", minHeight: "560px" }}>
-        <div className="absolute inset-0">
-          <Image
-            src={BANNER}
-            alt=""
-            fill
-            className="object-cover object-center"
-            priority
-            aria-hidden="true"
-          />
-          <div className="absolute inset-0 bg-black/45" />
-        </div>
-
-        {/* Hero actions */}
-        <div className="absolute inset-0 z-10">
-          {/* CTA buttons */}
-          <div
-            className={[
-              "absolute left-1/2 top-[79%] flex flex-col sm:flex-row gap-3 -translate-x-1/2",
-              play ? "animate-fade-up delay-500" : "opacity-0",
-            ].join(" ")}
-          >
-            <Link href="/menu" className="btn-primary">Explore Menu</Link>
-            <Link href="/booking" className="btn-outline">Reserve a Table</Link>
-          </div>
-        </div>
-
-        {/* Scroll hint */}
-        <div
-          className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-xs tracking-widest"
-          style={{ color: "var(--color-gray-muted)" }}
-        >
-          <span>SCROLL</span>
-          <div className="w-px h-8 opacity-50" style={{ backgroundColor: "var(--color-accent)" }} />
-        </div>
-      </div>
+      <RollHero />
 
       {/* ===== LOGO + TAGLINE ===== */}
+      <div className="roll-dot-field">
       <div
         ref={text.ref}
         className={[
@@ -102,6 +61,8 @@ export default function Home() {
           avant-garde creativity. Our master chefs meticulously select the freshest, sustainable
           ingredients, transforming them into edible masterpieces that tantalize the taste buds.
         </p>
+      </div>
+
       </div>
 
       {/* ===== ELEGANT AMBIANCE — full-bleed split ===== */}
