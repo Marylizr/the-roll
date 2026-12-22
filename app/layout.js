@@ -2,6 +2,8 @@ import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import CustomCursor from "@/components/CustomCursor";
+import ScrollMotion from "@/components/ScrollMotion";
+import {LocaleProvider} from "@/lib/i18n";
 
 export const viewport = {
   width: "device-width",
@@ -15,12 +17,12 @@ export const metadata = {
     template: "%s | The Roll",
   },
   description:
-    "Experience avant-garde sushi and Japanese fusion cuisine at The Roll. Handcrafted rolls, premium sashimi, and an elegant ambiance in Westbury, NY.",
+    "Interactive restaurant website concept by PixelTrend Studio. Explore a sample sushi menu, simulated checkout and table reservations. No real orders or bookings.",
   keywords: ["sushi", "japanese cuisine", "fusion", "westbury", "The Roll", "sashimi"],
   openGraph: {
     title: "The Roll — Modern Japanese Cuisine",
     description:
-      "Handcrafted rolls, premium sashimi, and an elegant ambiance. Where tradition meets innovation.",
+      "Explore an interactive restaurant concept: handcrafted rolls, sample ordering and simulated table reservations.",
     url: "https://the-roll.netlify.app",
     siteName: "The Roll",
     images: [
@@ -48,10 +50,13 @@ export default function RootLayout({ children }) {
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
       <body>
+        <LocaleProvider>
         <CustomCursor />
+        <ScrollMotion />
         <Header />
         <main>{children}</main>
         <Footer />
+        </LocaleProvider>
       </body>
     </html>
   );

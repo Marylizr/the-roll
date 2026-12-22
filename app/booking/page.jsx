@@ -1,9 +1,8 @@
 import BookingClient from "./BookingClient";
 
 export const metadata = {
-  title: "Reservations",
-  description:
-    "Reserve your table at The Roll. Choose your date, time, and party size for an unforgettable dining experience in Westbury, NY.",
+  title: "Reservation Demo",
+  description: "Explore a simulated table reservation for The Roll. No real reservations or messages are sent.",
 };
 
 export default function BookingPage() {

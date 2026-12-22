@@ -1,9 +1,8 @@
 import LocationsClient from "./LocationsClient";
 
 export const metadata = {
-  title: "Locations",
-  description:
-    "Find The Roll at 920 Merchants Concourse, Westbury, NY. Open daily for lunch and dinner.",
+  title: "Example Location",
+  description: "Explore the example restaurant location and gallery in this portfolio concept; details are illustrative.",
 };
 
 export default function LocationsPage() {

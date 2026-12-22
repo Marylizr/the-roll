@@ -1,0 +1,66 @@
+.contact{margin:1.15rem 0 1.4rem}
+.contact h3{color:var(--color-accent);font-size:1.55rem}
+.contact p{font-size:.84rem;color:#d0c3ad;margin:.35rem 0 .85rem}
+.contactFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.contactFields label{display:grid;gap:.45rem;color:#e3cda9;font-size:.84rem}
+.contactFields input{min-width:0;width:100%;min-height:48px;color:#faf3e6;background:#14120f;border:1px solid #6c5a40;border-radius:10px;padding:.7rem .8rem;font:inherit;font-size:16px}
+.contactFields input:focus-visible{outline:2px solid #e8c98a;outline-offset:2px}
+.confirmDialog{position:fixed;inset:0;margin:auto;padding:0;width:min(92vw,510px);max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #997a47;border-radius:24px;color:#f8e9d8;background:#181411;box-shadow:0 24px 100px #000b,0 0 38px #c9a96e20}
+.confirmDialog::backdrop{background:#080706bf;backdrop-filter:blur(8px)}
+.confirmDialog[open]{animation:arrive .38s cubic-bezier(.16,1,.3,1) both}
+.ticket{position:relative;text-align:center;padding:clamp(17px,4vw,36px);background:radial-gradient(circle,#dab67818 .7px,transparent 1px) 0 0/9px 9px,radial-gradient(ellipse at 50% 0,#775b2b35,transparent 58%),#181411}
+.close{position:absolute;right:9px;top:9px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid #92754976;background:#181411;color:#e8c98a}
+.close svg{width:20px;height:20px}
+.successMark{display:grid;place-items:center;margin:0 auto .65rem;width:64px;height:64px;border:1px solid #c9a96e;border-radius:50%;color:#e8c98a;background:#c9a96e10;box-shadow:0 0 0 7px #c9a96e09,0 0 32px #c9a96e25}
+.successMark svg{width:40px;height:40px}
+.eyebrow{font-size:.68rem;letter-spacing:.2em;text-transform:uppercase;color:#dbb877}
+.ticket h2{color:#f5e1b8;font-size:clamp(2rem,7vw,3.35rem);line-height:1.03;margin:.3rem 0}
+.confirmLead{font-size:.87rem;color:#e0cba9;margin:0 0 1rem}
+.ticketDetails{border-radius:15px;border:1px solid #977b4c70;background:#100e0cd9;text-align:left;overflow:hidden}
+.ticketDetails dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem 1rem;padding:1rem;margin:0}
+.ticketDetails .wide{grid-column:1/-1;border-bottom:1px solid #79654155;padding-bottom:.7rem}
+.ticketDetails dt{color:#c3a773;font-size:.66rem;text-transform:uppercase;letter-spacing:.09em}
+.ticketDetails dd{color:#fdf0dc;font-size:.91rem;line-height:1.4;margin:.25rem 0 0;overflow-wrap:anywhere}
+.ticketDetails .wide dd{font-size:1.22rem;font-weight:600}
+.reference{border-top:1px dashed #aa8b5288;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.35rem;padding:.8rem 1rem;background:#c9a96e0c}
+.reference span{font-size:.7rem;text-transform:uppercase;letter-spacing:.10em;color:#d2b37d}
+.reference strong{font-family:var(--font-body);font-size:.92rem;letter-spacing:.1em;color:#e8c98a}
+.demoNote{color:#c0ae94;font-size:.72rem;line-height:1.45;margin:.8rem 0 1rem}
+.ticket :is(button):focus-visible{outline:2px solid #f4d29a;outline-offset:3px}
+@keyframes arrive{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:480px){.contactFields{grid-template-columns:1fr}}
+@media(max-height:650px){.ticket{padding:16px}.successMark{width:46px;height:46px;margin-bottom:.45rem}.successMark svg{width:32px;height:32px}.ticket h2{font-size:2rem}.confirmLead{margin-bottom:.55rem}.ticketDetails dl{padding:.75rem;gap:.55rem .65rem}.reference{padding:.65rem .75rem}.demoNote{margin:.65rem 0}}
+@media(prefers-reduced-motion:reduce){.confirmDialog[open]{animation:none}}
+@media(max-height:650px){
+  .ticket{padding:12px}
+  .successMark{width:40px;height:40px;margin-bottom:.3rem}
+  .successMark svg{width:28px;height:28px}
+  .ticket h2{margin:.15rem 0;font-size:1.9rem}
+  .confirmLead{margin-bottom:.45rem}
+  .ticketDetails dl{padding:.65rem;gap:.45rem .65rem}
+  .ticketDetails .wide{padding-bottom:.5rem}
+  .ticketDetails dd{font-size:.84rem;line-height:1.3}
+  .reference{padding:.5rem .65rem}
+  .demoNote{font-size:.68rem;margin:.5rem 0}
+}
+.fullDot{position:absolute;width:4px;height:4px;border-radius:50%;background:currentColor;left:50%;bottom:5px;transform:translateX(-50%);opacity:.85}
+.calendarLegend{display:flex;gap:.45rem;align-items:center;margin-top:.7rem;font-size:.73rem!important;color:#c1ab88}
+.calendarLegend span{background:#c9a96e;width:5px;height:5px;flex-shrink:0;border-radius:50%}
+.waitNotice{border:1px solid #a68b5c77;border-radius:13px;background:#bc9a5911;padding:1rem;margin-top:1rem}
+.waitNotice h3{line-height:1.2;color:#f5e1b8;font-size:1.4rem;margin:.25rem 0}
+.waitNotice p{font-size:.87rem;color:#d0c3ad}
+.waitKicker{color:#d8b779!important;font-size:.72rem!important;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.waitLabel{display:grid;gap:.45rem;color:#e3cda9;font-size:.84rem;margin-bottom:1rem}
+.waitLabel select{min-height:48px;color:#faf3e6;background:#14120f;border:1px solid #6c5a40;border-radius:10px;padding:.7rem;font-size:16px}
+.waitTicket{display:grid;gap:.9rem;max-width:560px;width:100%;margin:auto;border:1px solid #a68b5c;border-radius:20px;padding:clamp(16px,3vw,30px)}
+.waitTicket h2{color:#f5e1b8;font-size:clamp(2rem,7vw,3rem);line-height:1.08}
+.waitTicket p{color:#d0c3ad;font-size:.9rem}
+.waitDetails{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem;padding:1rem;border:1px solid #a68b5c66;border-radius:13px;background:#15110f}
+.waitDetails dt{color:#c3a773;text-transform:uppercase;letter-spacing:.08em;font-size:.66rem}
+.waitDetails dd{color:#fdf0dc;font-size:.91rem;margin:.25rem 0 0;overflow-wrap:anywhere}
+.waitOffer{grid-column:1/-1;border-top:1px dashed #aa8b5288;padding-top:.7rem}
+.waitOffer dd{font-size:1.4rem;color:#e8c98a}
+.hostCard{display:grid;gap:.8rem;border:1px solid #8a725047;border-radius:16px;background:#1a1713;padding:clamp(16px,3vw,24px);min-width:0}
+.hostCard .waitLabel{margin:0}
+.offerCallout{display:grid;gap:.55rem;border:1px solid #c9a96e88;border-radius:12px;padding:.7rem;background:#c9a96e12}
+.offerCallout p{color:#f5dcad;font-weight:600;line-height:1.4}

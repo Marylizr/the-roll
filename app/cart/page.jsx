@@ -1,8 +1,8 @@
 import CartClient from "./CartClient";
 
 export const metadata = {
-  title: "Cart",
-  description: "Review your order at The Roll and proceed to checkout.",
+  title: "Cart and Checkout Demo",
+  description: "Review a sample order and try a simulated checkout. No real payment or order is processed.",
 };
 
 export default function CartPage() {

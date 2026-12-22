@@ -1,129 +1,82 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useLocale } from "@/lib/i18n";
+import { localizeItem, catalogGroup } from "@/lib/catalogLocale";
+import { SmartMenuFilters, DishOptions } from "@/components/SmartMenu";
+import { useMenuDemo, isSoldOut } from "@/lib/demoMenuStore";
+import { matchesAllergenFilter } from "@/lib/menuAttributes";
+import Link from "next/link";
 import Image from "next/image";
-import { addItem } from "@/lib/cartStore";
-
-function useInView(threshold = 0.1) {
-  const ref = useRef(null);
-  const [inView, setInView] = useState(false);
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) setInView(true); },
-      { threshold }
-    );
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [threshold]);
-  return { ref, inView };
-}
-
-const IMG = {
-  sushi6:   "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377304/sushi6_sry7ht.png",
-  sushi5:   "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377304/sushi5_ddkoz0.png",
-  sushi3:   "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377303/sushi3_u2ny6q.png",
-  sushi2:   "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377303/sushi2_ru7cgk.png",
-  sushi1:   "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377303/sushi1_ftv9ej.png",
-  sashimi5: "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377302/sashimi5_wdbs22.png",
-  sashimi4: "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377302/sashimi4_v1epzj.png",
-  sashimi3: "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377302/sashimi3_ylur4s.png",
-  soda1:    "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760378481/soda1_rgb4ca.png",
-  tea:      "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377309/tea_e6eukl.svg",
-  mocktail: "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377301/mocktail_yoilyz.png",
-  img3:     "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377299/img-3_bdmuft.png",
-  img4:     "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377299/img_4_dsrwdk.svg",
-  img2:     "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760377299/img_2_azgvb1.svg",
-};
-
-const LOGO_COLOR =
-  "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_420/v1744040450/logo-theroll_xpdkcj.webp";
-
-const DATA = {
-  introLeft: [
-    "Welcome to the heart and soul of The Roll Fusion Sushi — our meticulously curated menu invites you to embark on a culinary journey like no other.",
-    "From the delicate artistry of our signature rolls to the sizzling intensity of our hibachi grills, every item is crafted with the freshest, sustainably sourced ingredients.",
-    "Prepare to be enchanted by the unexpected, as our chefs blend global inspirations with time-honored techniques.",
-  ],
-  introRight:
-    "Let us guide you through a symphony of tastes and an experience that transcends the ordinary. Welcome to The Roll — where every dish tells a story.",
-  suggestions: [
-    { id: "lobster-filet-mignon-roll", name: "LOBSTER FILET MIGNON ROLL", desc: "Lobster tempura and avocado rolled and topped with seared filet mignon, creamy wasabi sauce, green onions and red bell peppers; served with lobster tempura over fried zucchini and ginger teriyaki sauce", price: 43, image: IMG.sushi6 },
-    { id: "surf-and-turf-roll", name: "SURF & TURF ROLL", desc: "Shrimp and asparagus tempura rolled and topped with seared filet mignon; finished with green onions, red bell peppers, fried onions and garlic chips; served with creamy wasabi sauce", price: 45, image: IMG.sushi5 },
-    { id: "surf", name: "SURF", desc: "Spicy yellowtail mix rolled with cucumber, avocado, jalapeños and cilantro; topped with yellowtail, green onions, crispy garlic and togarashi; served with chili ponzu sauce", price: 37, image: IMG.sushi3 },
-    { id: "tootsy-maki", name: "TOOTSY MAKI", desc: "Krab† mix, shrimp and cucumber rolled and topped with crunchy tempura bits; drizzled with sweet eel sauce", price: 39, image: IMG.sushi2 },
-  ],
-  makis: [
-    { id: "scallop-dynamite-roll", name: "SCALLOP DYNAMITE ROLL", desc: "Krab and cream cheese rolled, lightly tempura battered and topped with scallop dynamite and mushrooms; finished with sweet eel sauce and sesame.", price: 38, image: IMG.sushi1 },
-    { id: "adults-only-roll", name: "ADULTS ONLY ROLL", desc: "Smoked salmon, krab†, avocado, cream cheese and spicy mayo; topped with tobiko, spicy seaweed salad and red tempura bits; served on a flaming hot plate", price: 46, image: IMG.img3 },
-    { id: "mango-lobster-roll", name: "MANGO LOBSTER ROLL", desc: "Lobster krab† mix, avocado and cucumber topped with thinly sliced mango; served with mango tobiko and kiwi wasabi sauces", price: 41, image: IMG.img4 },
-    { id: "rackin-roll", name: '"RA"CKIN\' ROLL', desc: 'Krab† and cream cheese rolled, lightly tempura battered and topped with guacamole and "RA"ckin\' Shrimp; ginger teriyaki finish', price: 33, image: IMG.img2 },
-  ],
-  sashimis: [
-    { id: "sashimi-special", name: "SASHIMI SPECIAL", list: ['Salmon "Sake"', 'Yellowtail "Hamachi"', 'Tuna "Maguro"', 'Albacore "Bincho Maguro"'], price: 45, image: IMG.sashimi5 },
-    { id: "surf-sashimi", name: "SURF SASHIMI", list: ['Yellowtail "Hamachi"', 'Tuna "Maguro"', 'Albacore "Bincho Maguro"', 'Striped Bass "Suzuki"', 'Scallop "Hotate"'], price: 45, image: IMG.sashimi4 },
-    { id: "roll-and-sashimi", name: "ROLL AND SASHIMI", list: ['Yellowtail "Hamachi"', 'Tuna "Maguro"', 'Albacore "Bincho Maguro"', 'Striped Bass "Suzuki"', 'Scallop "Hotate"'], price: 45, image: IMG.sashimi3 },
-  ],
-  beverages: [
-    { id: "tea", name: "TEA", list: ['"RA" Iced Tea', "Iced Matcha", "Hot Japanese Tea"], price: 5, image: IMG.tea },
-    { id: "mocktails", name: "MOCKTAILS", list: ["Cabana Boy — Lychee & guava lemonade", "Caribbean Passion — Coconut cream, passion fruit & pineapple", "Berry Berry Nice — Blueberry & basil lemonade"], price: 15, image: IMG.mocktail },
-    { id: "drinks", name: "DRINKS", list: ["Pepsi", "Diet Pepsi", "Starry", "Mountain Dew", "Dr. Pepper"], price: 5, image: IMG.soda1 },
-  ],
-};
+import { addItem, MAX_QUANTITY } from "@/lib/cartStore";
+import { IMG, DATA } from "@/lib/cartStoreCatalog";
 
 export default function MenuClient() {
-  const intro = useInView();
+  const { t } = useLocale();
+  const [excluded, setExcluded] = useState([]);
+  const { soldOut } = useMenuDemo();
+  const filter = (items) => items.filter((item) => matchesAllergenFilter(item.id, excluded));
+  const hasMatches = [DATA.suggestions, DATA.makis, DATA.sashimis, DATA.beverages].some((items) => filter(items).length);
+  const intro = [
+    t(DATA.introLeft[0], "Te damos la bienvenida al corazón de The Roll Fusion Sushi. Nuestra carta te invita a un viaje culinario distinto.", "Bem-vindo ao coração do The Roll Fusion Sushi. A nossa carta convida-te para uma viagem gastronómica diferente."),
+    t(DATA.introLeft[1], "De nuestros rolls de autor a la parrilla hibachi, cada plato reúne ingredientes frescos de origen responsable.", "Dos rolos de assinatura à grelha hibachi, cada prato reúne ingredientes frescos de origem responsável."),
+    t(DATA.introLeft[2], "Déjate sorprender por una cocina que junta sabores de todo el mundo con técnicas de siempre.", "Deixa-te surpreender por uma cozinha que combina sabores de todo o mundo com técnicas de sempre."),
+  ];
   return (
     <section className="pb-20">
-      {/* Hero banner */}
-      <div className="bg-(--color-dark-alt) border-b border-(--color-gray-border) py-16 px-6 text-center">
-        <h1
+      {/* Hero banner + introduction share the original dotted texture. */}
+      <div className="roll-dot-field">
+      <div className="border-b border-(--color-gray-border) py-12 md:py-16 px-6 text-center">
+        <h1 data-roll-intro="title"
           className="text-(--color-accent) font-light"
           style={{ fontFamily: "var(--font-heading)" }}
         >
-          Our Menu
+          {t("Our Menu", "Nuestra carta", "A nossa carta")}
         </h1>
-        <div className="section-divider" />
+        <div data-roll-intro="divider" className="section-divider" />
         <p className="text-(--color-gray-muted) max-w-xl mx-auto">
-          Meticulously curated. Sustainably sourced. Extraordinarily crafted.
+          {t("Meticulously curated. Sustainably sourced. Extraordinarily crafted.", "Una selección cuidada. Ingredientes de origen responsable. Platos preparados al detalle.", "Uma seleção cuidada. Ingredientes de origem responsável. Pratos preparados ao pormenor.")}
         </p>
+        <div className="mx-auto mt-5 flex flex-wrap items-center justify-center gap-3"><Link href="/order" className="btn-primary">{t("Order for pick-up", "Pedir para recoger", "Pedir para levantar")}</Link><Link href="/table" className="btn-outline">{t("Dine-in · Table service", "Comer aquí · Servicio en mesa", "Comer no restaurante · Serviço à mesa")}</Link></div>
       </div>
+
+      <p className="mx-auto max-w-6xl px-6 pt-5 text-center !text-xs text-(--color-gray-muted)">{t("Interactive demo · Items added here go to the pick-up cart. For table service choose Dine-in.", "Demo interactiva · Los platos se añaden al carrito de recogida. Si vas a comer aquí, elige servicio en mesa.", "Demonstração interativa · Os pratos são adicionados ao carrinho de pedidos para levantar. Se vais comer cá, escolhe o serviço à mesa.")}</p>
 
       {/* Intro */}
       <div
-        ref={intro.ref}
-        className={[
-          "max-w-6xl mx-auto px-6 py-14 grid grid-cols-1 lg:grid-cols-2 gap-10 items-start",
-          intro.inView ? "animate-fade-up" : "opacity-0",
-        ].join(" ")}
+        className="max-w-6xl mx-auto px-6 py-14 grid grid-cols-1 lg:grid-cols-2 gap-10 items-start"
       >
-        <div className="space-y-4">
-          {DATA.introLeft.map((p, i) => (
+        <div data-roll-motion="rise" className="space-y-4">
+          {intro.map((p, i) => (
             <p key={i} className="text-(--color-gray-muted) leading-relaxed">{p}</p>
           ))}
         </div>
-        <div className="space-y-4">
-          <div className="w-64 ml-auto">
-            <Image src={LOGO_COLOR} alt="The Roll" width={420} height={220} className="w-full h-auto" loading="lazy" />
+        <div data-roll-motion="rise" className="space-y-4">
+          <div className="mx-auto w-[min(100%,240px)] lg:w-[min(100%,300px)]">
+            <Image src="/logo-darkBG.webp" alt="The Roll" width={1316} height={750} className="w-full h-auto" loading="lazy" />
           </div>
-          <p className="text-(--color-gray-muted) leading-relaxed">{DATA.introRight}</p>
+          <p className="text-(--color-gray-muted) leading-relaxed">{t(DATA.introRight, "Déjate llevar por sabores que van más allá de lo habitual. En The Roll, cada plato cuenta una historia.", "Deixa-te levar por sabores que fogem ao habitual. No The Roll, cada prato conta uma história.")}</p>
         </div>
       </div>
 
+      </div>
+
+      <div className="mx-auto my-6 max-w-6xl px-6"><SmartMenuFilters excluded={excluded} setExcluded={setExcluded} />{!hasMatches && <p className="mt-4" role="status">{t("No dishes match these demo filters.", "Ningún plato coincide con los filtros de la demo.", "Nenhum prato corresponde aos filtros da demonstração.")}</p>}</div>
       {/* Sections */}
-      <MenuSection title="Suggestions" items={DATA.suggestions} imageUrl={IMG.sushi6} listSide="right" />
-      <MenuSection title="Makis"       items={DATA.makis}       imageUrl={IMG.sushi5} listSide="left"  />
-      <MenuSection title="Sashimis"    items={DATA.sashimis}    imageUrl={IMG.sashimi5} listSide="right" isBulleted />
-      <MenuSection title="Beverages"   items={DATA.beverages}   imageUrl={IMG.mocktail} listSide="left"  isBulleted />
+      <MenuSection title={catalogGroup("suggestions", t)} items={filter(DATA.suggestions)} soldOut={soldOut} excluded={excluded} imageUrl={IMG.sushi6} listSide="right" />
+      <MenuSection title={catalogGroup("makis", t)}       items={filter(DATA.makis)} soldOut={soldOut} excluded={excluded}       imageUrl={IMG.sushi5} listSide="left"  />
+      <MenuSection title={catalogGroup("sashimis", t)}    items={filter(DATA.sashimis)} soldOut={soldOut} excluded={excluded}    imageUrl={IMG.sashimi5} listSide="right" isBulleted />
+      <MenuSection title={catalogGroup("beverages", t)}   items={filter(DATA.beverages)} soldOut={soldOut} excluded={excluded}   imageUrl={IMG.mocktail} listSide="left"  isBulleted />
     </section>
   );
 }
 
-function MenuSection({ title, items, imageUrl, listSide = "left", isBulleted = false }) {
-  const section = useInView(0.05);
+function MenuSection({ title, items, imageUrl, listSide = "left", isBulleted = false, soldOut, excluded }) {
+  if (!items.length) return null;
   return (
-    <div ref={section.ref} className={section.inView ? "animate-fade-up" : "opacity-0"}>
+    <div>
       {/* Section header */}
       <div className="border-y border-(--color-gray-border) bg-(--color-dark-alt)">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center gap-4">
+        <div data-roll-motion="category" className="max-w-6xl mx-auto px-6 py-4 flex items-center gap-4">
           <div className="w-1 h-5 bg-(--color-accent) rounded-full" />
           <h2
             className="text-(--color-accent) tracking-[0.15em] uppercase text-sm font-medium"
@@ -138,13 +91,13 @@ function MenuSection({ title, items, imageUrl, listSide = "left", isBulleted = f
       <div className="max-w-6xl mx-auto px-6 py-10 grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
         {listSide === "left" ? (
           <>
-            <MenuList items={items} isBulleted={isBulleted} />
+            <MenuList items={items} isBulleted={isBulleted} soldOut={soldOut} excluded={excluded} />
             <SideImage src={imageUrl} alt={title} />
           </>
         ) : (
           <>
             <SideImage src={imageUrl} alt={title} />
-            <MenuList items={items} isBulleted={isBulleted} />
+            <MenuList items={items} isBulleted={isBulleted} soldOut={soldOut} excluded={excluded} />
           </>
         )}
       </div>
@@ -154,7 +107,7 @@ function MenuSection({ title, items, imageUrl, listSide = "left", isBulleted = f
 
 function SideImage({ src, alt }) {
   return (
-    <div className="rounded-2xl overflow-hidden aspect-4/3 border border-(--color-gray-border) shadow-lg">
+    <div data-roll-motion="image" className="rounded-2xl overflow-hidden aspect-4/3 border border-(--color-gray-border) shadow-lg">
       <Image
         src={src}
         alt={alt}
@@ -167,23 +120,37 @@ function SideImage({ src, alt }) {
   );
 }
 
-function MenuList({ items, isBulleted = false }) {
-  const [addedId, setAddedId] = useState(null);
-
-  const onAdd = (it) => {
-    addItem({ id: it.id, name: it.name, price: Number(it.price || 0), image: it.image, qty: 1 });
-    setAddedId(it.id);
-    setTimeout(() => setAddedId(null), 1200);
+function MenuList({ items, isBulleted = false, soldOut, excluded }) {
+  const { t, lang } = useLocale();
+  const [added, setAdded] = useState(null);
+  const [quantities, setQuantities] = useState({});
+  const [notes, setNotes] = useState({});
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const onAdd = (it, pairing = false) => {
+    if (isSoldOut(it.id)) return;
+    const qty = pairing ? 1 : quantities[it.id] || 1;
+    addItem({ ...it, qty, note: pairing ? "" : notes[it.id] });
+    setAdded({ id: it.id, name: it.name, qty });
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setAdded(null), 4200);
   };
+  const changeQuantity = (id, delta) => setQuantities((values) => ({
+    ...values, [id]: Math.max(1, Math.min(MAX_QUANTITY, (values[id] || 1) + delta)),
+  }));
 
   return (
     <div
       className="rounded-2xl border border-(--color-gray-border) bg-(--color-dark-alt) p-6 md:p-8 space-y-8"
     >
-      {items.map((it) => (
+      {items.map((source) => {
+        const it = localizeItem(source, lang);
+        const unavailable = soldOut.includes(it.id);
+        return (
         <div
           key={it.id}
-          className="flex items-start justify-between gap-6 pb-6 border-b border-(--color-gray-border) last:border-none last:pb-0"
+          data-roll-motion="card"
+          className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] items-start pb-6 border-b border-(--color-gray-border) last:border-none last:pb-0"
         >
           <div className="max-w-2xl">
             <h5
@@ -199,29 +166,29 @@ function MenuList({ items, isBulleted = false }) {
             ) : (
               <p className="mt-2 text-(--color-gray-muted) leading-relaxed">{it.desc}</p>
             )}
+            <DishOptions id={it.id} note={notes[it.id] ?? ""} onChange={(note) => setNotes((prev) => ({...prev, [it.id]: note}))} onPairingAdd={(pairing) => onAdd(pairing, true)} soldOut={soldOut} excluded={excluded} />
           </div>
 
-          <div className="shrink-0 text-right flex flex-col items-end gap-3">
-            <span
-              className="text-2xl font-light text-white"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
-              ${it.price}
-            </span>
-            <button
-              onClick={() => onAdd(it)}
-              className={[
-                "h-9 px-4 rounded-md text-xs font-medium tracking-wide transition-all duration-200",
-                addedId === it.id
-                  ? "bg-(--color-accent) text-black"
-                  : "border border-(--color-accent) text-(--color-accent) hover:bg-[rgba(201,169,110,0.1)]",
-              ].join(" ")}
-            >
-              {addedId === it.id ? "Added ✓" : "Add to cart"}
+          <div className="flex flex-wrap items-center gap-2 sm:items-end sm:flex-col">
+            <span className="mr-auto sm:mr-0 text-2xl font-light text-white" style={{ fontFamily: "var(--font-heading)" }}>${it.price}</span>
+            <div className="inline-flex items-center gap-1">
+              <button type="button" className="h-10 w-10 rounded-full border border-(--color-gray-border) hover:border-(--color-accent) disabled:opacity-40" aria-label={t(`Decrease quantity of ${it.name}`, `Reducir la cantidad de ${it.name}`, `Diminuir a quantidade de ${it.name}`)} disabled={unavailable || (quantities[it.id] || 1) <= 1} onClick={() => changeQuantity(it.id, -1)}>−</button>
+              <span className="w-6 text-center text-sm tabular-nums">{quantities[it.id] || 1}</span>
+              <button type="button" className="h-10 w-10 rounded-full border border-(--color-gray-border) hover:border-(--color-accent) disabled:opacity-40" aria-label={t(`Increase quantity of ${it.name}`, `Aumentar la cantidad de ${it.name}`, `Aumentar a quantidade de ${it.name}`)} disabled={unavailable || (quantities[it.id] || 1) >= MAX_QUANTITY} onClick={() => changeQuantity(it.id, 1)}>+</button>
+            </div>
+            <button type="button" disabled={unavailable} onClick={() => onAdd(source)} className={added?.id === it.id ? "btn-primary !px-4 !text-xs" : "btn-outline !px-4 !text-xs"}>
+              {unavailable ? t("Sold out", "Agotado", "Esgotado") : added?.id === it.id ? t("Added ✓", "Añadido ✓", "Adicionado ✓") : t("Add to cart", "Añadir al carrito", "Adicionar ao carrinho")}
             </button>
+            {added?.id === it.id && <Link className="text-xs underline underline-offset-4 text-(--color-accent)" href="/cart">{t("View cart", "Ver carrito", "Ver carrinho")}</Link>}
           </div>
         </div>
-      ))}
+      ); })}
+      {added && (
+        <div className="rounded-xl border border-(--color-gray-border) p-3 flex flex-wrap items-center justify-between gap-2" role="status">
+          <span className="text-sm text-(--color-accent)">{added.qty} × {localizeItem(added, lang).name}{t(" added.", " en el carrito.", " no carrinho.")}</span>
+          <Link className="btn-outline !min-h-10 !px-3 !text-xs" href="/cart">{t("View cart", "Ver carrito", "Ver carrinho")}</Link>
+        </div>
+      )}
     </div>
   );
 }

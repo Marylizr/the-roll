@@ -2,11 +2,11 @@
   position:relative;
   display:grid;
   justify-items:center;
-  align-content:center;
-  justify-content:center;
-  gap:clamp(.65rem,2.4svh,1.8rem);
-  min-height:calc(100svh - 72px);
-  padding:clamp(.7rem,2.5svh,1.8rem) .7rem clamp(1.25rem,3svh,2.3rem);
+  grid-template-rows:minmax(0,1fr) auto auto;
+  align-items:center;
+  gap:clamp(.55rem,2svh,1.5rem);
+  min-height:calc(100svh - var(--roll-header-height));
+  padding:clamp(.65rem,1.8svh,1.5rem) 1rem clamp(1.35rem,5svh,3rem);
   isolation:isolate;
   overflow:hidden;
   background:
@@ -14,8 +14,15 @@
     radial-gradient(ellipse at 50% 44%, #201a15 0%, #11100f 54%, #0e0e0e 85%),
     #0e0e0e;
 }
+.visual {
+  display:grid;
+  place-items:center;
+  width:100%;
+  min-width:0;
+  min-height:0;
+}
 .stage {
-  --stage-size: min(94vw, 74svh, 610px);
+  --stage-size: min(80vw, max(180px, calc(100svh - var(--roll-header-height) - 216px)), 610px);
   width:var(--stage-size);
   aspect-ratio:1;
   position:relative;
@@ -25,6 +32,7 @@
 .platter {
   object-fit:contain;
   transform-origin:50% 50%;
+  rotate:var(--roll-spin,0deg);
   animation:plate-enter 3.8s cubic-bezier(.16,.76,.19,1) both;
 }
 .center {
@@ -53,30 +61,73 @@
   margin:0 -.27em 0 0;
   animation:welcome-enter .85s 1.4s cubic-bezier(.2,.8,.2,1) both;
 }
+.cuisine {
+  position:relative;
+  z-index:1;
+  color:#e7d2ab;
+  font-family:var(--font-heading);
+  font-size:clamp(1.25rem,5vw,2.15rem);
+  font-weight:400;
+  font-style:italic;
+  line-height:1.15;
+  text-align:center;
+  margin:0;
+  /* The words reveal independently, not as a single block. */
+}
+.word { display:inline-flex; white-space:nowrap; align-items:baseline; }
+.word + .word { margin-inline-start:.26em; }
+.letter {
+  display:inline-block;
+  transform-origin:50% 80%;
+  animation:pop-letter .56s cubic-bezier(.2,.8,.2,1) var(--pop-delay) both;
+}
+@keyframes pop-letter {
+  0% { opacity:0; transform:translate3d(-.72em,.16em,0) scale(.16); }
+  58% { opacity:1; transform:translate3d(.02em,-.035em,0) scale(1.11); }
+  78% { transform:translate3d(0,.01em,0) scale(.97); }
+  100% { opacity:1; transform:none; }
+}
+.actionGroup {
+  position:relative;
+  z-index:1;
+  display:grid;
+  justify-items:center;
+  width:min(480px,100%);
+  gap:.85rem;
+}
+.detail { display:none; }
 .actions {
   z-index:1;
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:clamp(.45rem,2vw,1rem);
-  width:min(440px,calc(100vw - 28px));
+  width:min(480px,100%);
+  justify-self:center;
 }
 .actions a {
   text-align:center;
   letter-spacing:.02em;
   padding-inline:clamp(.3rem,2vw,.9rem);
   border-radius:8px;
-  min-height:48px;
-  font-size:clamp(.76rem,3vw,.95rem);
+  min-height:52px;
+  font-size:clamp(.875rem,3.8vw,1.02rem);
 }
 @keyframes plate-enter { from { transform:rotate(-132deg); } to { transform:rotate(0); } }
 @keyframes type-mark { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
 @keyframes welcome-enter { from { opacity:0; transform:translateY(.55rem); filter:blur(4px); } to { opacity:1; transform:none; filter:none; } }
 @media (max-width:640px) {
-  .hero { min-height:min(480px, calc(100svh - 65px)); gap:clamp(2rem,8vw,2.7rem); }
-  .stage { --stage-size:min(58vw, 55svh, 330px); }
+  .hero { grid-template-rows:auto minmax(0,1fr) auto; gap:.65rem; }
+  .cuisine { order:-1; display:grid; width:min(80vw,350px); font-size:clamp(1.65rem,8vw,2.1rem); line-height:.98; }
+  .cuisine .word { margin-inline-start:0; }
+  .word[data-word="0"] { justify-self:start; }
+  .word[data-word="1"] { justify-self:center; font-size:1.55em; }
+  .word[data-word="2"] { justify-self:end; margin-inline-end:12%; }
+  .stage { --stage-size:min(82vw, max(135px, calc(100svh - var(--roll-header-height) - 228px)), 450px); }
+  .actions { width:100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .platter,.wordmark,.welcome { animation:none; }
+  .platter,.wordmark,.welcome,.letter { animation:none; }
+  .platter { rotate:none; }
 }
 
 /* The set and the turning plate share the same high-resolution source. */
@@ -87,8 +138,63 @@
   height:133.59%;
   left:-50%;
   top:-14.0625%;
-  mask-image:linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent),
-             linear-gradient(180deg, transparent, #000 6%, #000 88%, transparent);
+  mask-image:linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent),
+             linear-gradient(180deg, transparent 0%, transparent 6%, rgb(0 0 0 / .14) 13%, rgb(0 0 0 / .56) 20%, #000 31%, #000 73%, rgb(0 0 0 / .68) 85%, transparent 100%);
   mask-composite:intersect;
 }
 .scene img { object-fit:fill; }
+.scene::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(180deg,#0e0e0e 0%, rgb(14 14 14 / .52) 13%, transparent 27%, transparent 78%, rgb(14 14 14 / .4) 91%,#0e0e0e 100%);
+  pointer-events:none;
+}
+
+@media (max-height:480px) and (orientation:landscape) {
+  .hero { gap:.45rem; padding:.4rem 1rem .7rem; }
+  .stage { --stage-size:min(48vw, max(120px,calc(100svh - var(--roll-header-height) - 115px)), 300px); }
+  .cuisine { font-size:1.15rem; }
+  .actions a { min-height:44px; }
+}
+
+/* Tall phones get an editorial title above the photograph rather than two
+   large unoccupied bands. Compact screens keep the short, stacked layout. */
+@media (max-width:640px) and (min-height:720px) {
+  .hero { grid-template-rows:auto minmax(0,1fr) auto; padding-top:clamp(1.1rem,3svh,1.8rem); padding-bottom:clamp(2rem,6.5svh,3.8rem); gap:clamp(.65rem,1.5svh,1.2rem); }
+  .cuisine { font-size:clamp(2rem,10.6vw,2.9rem); line-height:.97; width:min(88vw,375px); }
+  .word[data-word="1"] { font-size:1.85em; }
+  .stage { --stage-size:min(85vw,max(180px,calc(100svh - var(--roll-header-height) - 262px)),450px); }
+  .detail { display:block; font-size:.86rem; color:#d5c1a0; text-align:center; line-height:1.3; margin:0; }
+  .actions a { min-height:54px; }
+}
+
+/* The original tabletop is landscape; turn the set behind the independently
+   rotating circular platter on portrait phones. Side props become top/bottom
+   props, retaining the original photography, not stretching the food. */
+@media (max-width:640px) and (orientation:portrait) {
+  .scene {
+    transform:rotate(90deg);
+    transform-origin:50% 47.955%;
+    mask-image:linear-gradient(90deg, transparent 0%, rgb(0 0 0 / .18) 8%, #000 23%, #000 77%, rgb(0 0 0 / .18) 92%, transparent 100%),
+               linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  }
+  .scene::after {
+    background:linear-gradient(90deg,#0e0e0e 0%,rgb(14 14 14 / .52) 8%,transparent 23%,transparent 77%,rgb(14 14 14 / .52) 92%,#0e0e0e 100%);
+  }
+  /* Keep the food clear and the text readable where the tall set overlaps. */
+  .cuisine,.actionGroup { z-index:2; }
+  .detail { text-shadow:0 1px 5px #0e0e0e,0 1px 12px #0e0e0e; }
+}
+@media (max-width:640px) and (orientation:portrait) {
+  .cuisine { text-shadow:0 2px 12px rgb(14 14 14 / .9); }
+  .actions a:last-child { background:rgb(14 14 14 / .82); }
+  .actions a:last-child:hover { background:rgb(35 30 22 / .92); }
+}
+@media (max-width:640px) and (orientation:portrait) and (max-height:719px) {
+  .scene {
+    mask-image:linear-gradient(90deg, transparent 0%, rgb(0 0 0 / .12) 13%, rgb(0 0 0 / .7) 23%, #000 34%, #000 66%, rgb(0 0 0 / .7) 77%, rgb(0 0 0 / .12) 87%, transparent 100%),
+               linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  }
+}
+.hero:not([data-hero-lang="en"]) .welcome{letter-spacing:.11em;font-size:clamp(.53rem,2.1vw,1.05rem);margin:0;text-align:center;white-space:nowrap}

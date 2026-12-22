@@ -1,9 +1,8 @@
 import OrderClient from "./OrderClient";
 
 export const metadata = {
-  title: "Order Online",
-  description:
-    "Order from The Roll's full menu online — signature rolls, sashimi, makis, and beverages delivered or ready for pickup.",
+  title: "Order Online Demo",
+  description: "Explore sample sushi and beverages, add items to a demo cart and try a simulated checkout.",
 };
 
 export default function OrderPage() {

@@ -1,218 +1,112 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocale } from "@/lib/i18n";
+import { localizeItem, canonicalItem, catalogGroup, catalogSearch } from "@/lib/catalogLocale";
+import { SmartMenuFilters, DishOptions } from "@/components/SmartMenu";
+import { useMenuDemo, isSoldOut } from "@/lib/demoMenuStore";
+import { matchesAllergenFilter } from "@/lib/menuAttributes";
+import Link from "next/link";
 import Image from "next/image";
+import { addItem, MAX_QUANTITY, money } from "@/lib/cartStore";
+import { MENU_GROUPS } from "@/lib/cartStoreCatalog";
 
 export default function OrderPage() {
-  const [items, setItems] = useState([]);
-  const [q, setQ] = useState("");
-  const [offsets, setOffsets] = useState({});
-  const [toast, setToast] = useState(null);
+  const { t, lang } = useLocale();
+  const [excluded, setExcluded] = useState([]);
+  const { soldOut } = useMenuDemo();
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("all");
+  const [added, setAdded] = useState(null);
+  const timeout = useRef(null);
+  useEffect(() => () => clearTimeout(timeout.current), []);
+  const search = catalogSearch(query.trim());
+  const groups = MENU_GROUPS.filter(([key]) => category === "all" || category === key).map(([key, , items]) => [
+    key, catalogGroup(key, t), items.map((item) => localizeItem(item, lang)).filter((it) => matchesAllergenFilter(it.id, excluded) && (!search || [it.name, it.desc, it.list?.join(" "), catalogGroup(key, t)].some((text) => catalogSearch(text).includes(search)))),
+  ]).filter(([, , items]) => items.length);
 
-  useEffect(() => {
-    fetch("/items.json")
-      .then((r) => (r.ok ? r.json() : []))
-      .then((json) => setItems(json || []))
-      .catch(() => setItems([]));
-  }, []);
-
-  const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    if (!term) return items;
-    return items.filter(
-      (it) => it.name.toLowerCase().includes(term) || it.tag?.toLowerCase().includes(term)
-    );
-  }, [q, items]);
-
-  const groups = useMemo(() => {
-    const g = filtered.reduce((acc, it) => {
-      const k = it.tag || "others";
-      (acc[k] ||= []).push(it);
-      return acc;
-    }, {});
-    const order = ["suggestions", "makis", "beverages", "sashimi", "others"];
-    const sorted = {};
-    order.forEach((k) => g[k] && (sorted[k] = g[k]));
-    return sorted;
-  }, [filtered]);
-
-  const advance = (tag, step = 1) => {
-    setOffsets((prev) => {
-      const current = prev[tag] || 0;
-      return { ...prev, [tag]: current + step };
-    });
-  };
-
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 2000);
-  };
+  function onAdd(item, qty, note) {
+    if (isSoldOut(item.id)) return;
+    addItem({ ...canonicalItem(item), qty, note });
+    setAdded({ id: item.id, name: item.name, qty });
+    clearTimeout(timeout.current);
+    timeout.current = setTimeout(() => setAdded(null), 4200);
+  }
 
   return (
     <section className="pb-20">
-      {/* Header */}
-      <div className="bg-[var(--color-dark-alt)] border-b border-[var(--color-gray-border)] py-16 px-6 text-center">
-        <h1
-          className="text-[var(--color-accent)] font-light"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          Order Online
-        </h1>
-        <div className="section-divider" />
-        <p className="text-[var(--color-gray-muted)]">
-          Browse our full menu and add items to your cart
-        </p>
+      <div className="bg-(--color-dark-alt) border-b border-(--color-gray-border) py-12 md:py-16 px-6 text-center">
+        <h1 data-roll-intro="title" className="text-(--color-accent) font-light">{t("Pick-up Orders", "Pedidos para recoger", "Pedidos para levantar")}</h1>
+        <div data-roll-intro="divider" className="section-divider" />
+        <p className="text-(--color-gray-muted)">{t("Order ahead, choose your collection time and collect at the counter.", "Haz tu pedido, elige la hora y recógelo en el mostrador.", "Faz o teu pedido, escolhe a hora e levanta-o ao balcão.")}</p>
+        <p className="mt-2 !text-xs text-(--color-accent)">{t("Interactive demo · No payment or real order", "Demo interactiva · Sin pagos ni pedidos reales", "Demonstração interativa · Sem pagamentos nem pedidos reais")}</p>
+        <Link href="/table" className="btn-outline mt-5">{t("Dining in? Open a table tab", "¿Comes aquí? Abre la cuenta de tu mesa", "Vais comer cá? Abre a conta da tua mesa")}</Link>
       </div>
 
-      <div className="max-w-6xl mx-auto px-6 py-8 space-y-10">
-        {/* Search */}
-        <div className="flex justify-center">
-          <div className="relative w-full max-w-md">
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search menu..."
-              className="w-full h-11 rounded-full border border-[var(--color-gray-border)] bg-[var(--color-dark-alt)] px-5 pr-11 text-[var(--color-white)] placeholder:text-[var(--color-gray-muted)] focus:outline-none focus:border-[var(--color-accent)] transition-colors"
-            />
-            <svg
-              className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-gray-muted)]"
-              viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            >
-              <circle cx="11" cy="11" r="8" strokeWidth="2" />
-              <path d="m21 21-3.6-3.6" strokeWidth="2" />
-            </svg>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-9">
+        <div className="grid gap-3">
+          <label className="sr-only" htmlFor="order-search">{t("Search dishes", "Buscar platos", "Pesquisar pratos")}</label>
+          <input id="order-search" value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("Search menu...", "Buscar en la carta...", "Pesquisar na carta...")}
+            className="mx-auto w-full max-w-md min-h-11 rounded-full border border-(--color-gray-border) bg-(--color-dark-alt) px-5 text-white focus:border-(--color-accent) focus:outline-none"
+          />
+          <div className="flex flex-wrap justify-center gap-2" role="group" aria-label={t("Dish categories", "Categorías de platos", "Categorias de pratos")}>
+            {[["all", catalogGroup("all", t)], ...MENU_GROUPS.map(([key]) => [key, catalogGroup(key, t)])].map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={category === key} onClick={() => setCategory(key)}
+                className={category === key ? "btn-primary !min-h-10 !px-4 !text-xs" : "btn-outline !min-h-10 !px-4 !text-xs"}>{label}</button>
+            ))}
           </div>
         </div>
 
-        {Object.entries(groups).map(([tag, list]) => (
-          <Category key={tag} title={labelFor(tag)} tag={tag} list={list} offset={offsets[tag] || 0} onNext={() => advance(tag, 1)} onToast={showToast} />
+        <SmartMenuFilters excluded={excluded} setExcluded={setExcluded} />
+        {!groups.length && <div className="rounded-2xl border border-(--color-gray-border) p-8 text-center">
+          <p role="status">{t("No dishes match your search.", "No encontramos platos que coincidan.", "Não encontrámos pratos que correspondam à pesquisa.")}</p>
+          <button type="button" className="btn-outline mt-4" onClick={() => { setQuery(""); setCategory("all"); setExcluded([]); }}>{t("Clear filters", "Quitar filtros", "Limpar filtros")}</button>
+        </div>}
+        {groups.map(([key, title, list]) => (
+          <section key={key} className="space-y-4" aria-labelledby={`order-${key}`}>
+            <h2 id={`order-${key}`} data-roll-motion="category" className="text-(--color-accent)">{title}</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {list.map((item) => <Card key={item.id} item={item} onAdd={onAdd} soldOut={soldOut} excluded={excluded} />)}
+            </div>
+          </section>
         ))}
       </div>
 
-      {/* Toast notification */}
-      {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[var(--color-accent)] text-[var(--color-black)] px-6 py-3 rounded-full text-sm font-medium shadow-2xl animate-fade-up">
-          {toast}
+      {added && (
+        <div role="status" className="fixed bottom-4 left-4 right-4 sm:left-auto z-50 flex items-center justify-between gap-3 bg-(--color-dark) border border-(--color-accent) rounded-xl px-4 py-3 shadow-2xl sm:max-w-sm">
+          <span className="text-sm">{added.qty} × {localizeItem(added, lang).name}{t(" added.", " en el carrito.", " no carrinho.")}</span>
+          <Link href="/cart" className="btn-primary !px-3 !min-h-10 shrink-0">{t("View cart", "Ver carrito", "Ver carrinho")}</Link>
         </div>
       )}
     </section>
   );
 }
 
-function labelFor(tag) {
-  const map = { suggestions: "Suggestions", makis: "Makis", beverages: "Beverages", sashimi: "Sashimis" };
-  return map[tag] || (tag[0].toUpperCase() + tag.slice(1));
-}
-
-function Category({ title, list, offset, onNext, onToast }) {
-  if (!list?.length) return null;
-  const looped = [...list, ...list];
-  const start = offset % looped.length;
-  const visible = looped.slice(start, start + 3);
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-1 h-5 bg-[var(--color-accent)] rounded-full" />
-          <h2
-            className="text-lg tracking-[0.1em] uppercase text-[var(--color-white)]"
-            style={{ fontFamily: "var(--font-body)", fontWeight: 500 }}
-          >
-            {title}
-          </h2>
-        </div>
-        <button
-          onClick={onNext}
-          className="h-9 w-9 rounded-full border border-[var(--color-gray-border)] grid place-content-center text-[var(--color-gray-muted)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors"
-          aria-label={`Next ${title}`}
-        >
-          <svg viewBox="0 0 24 24" className="w-4 h-4">
-            <path d="M8 4l8 8-8 8" fill="none" stroke="currentColor" strokeWidth="2" />
-          </svg>
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {visible.map((it, idx) => (
-          <Card key={`${it.id}-${start}-${idx}`} it={it} onToast={onToast} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Card({ it, onToast }) {
+function Card({ item, onAdd, soldOut, excluded }) {
+  const { t } = useLocale();
   const [qty, setQty] = useState(1);
-
-  const addToCart = () => {
-    const cart = JSON.parse(localStorage.getItem("theRoll_cart") || "[]");
-    const existing = cart.findIndex((x) => x.id === it.id);
-    if (existing >= 0) cart[existing].qty += qty;
-    else cart.push({ ...it, qty });
-    localStorage.setItem("theRoll_cart", JSON.stringify(cart));
-    onToast(`${it.name} added to cart`);
-  };
-
-  const price = Number(it.price || 0);
-  const total = price * qty;
-
+  const [note, setNote] = useState("");
+  const unavailable = soldOut.includes(item.id);
   return (
-    <article className="menu-card flex flex-col">
+    <article data-roll-motion="card" className="menu-card flex flex-col">
       <div className="menu-card-image-wrapper aspect-[4/3] w-full">
-        <Image
-          src={it.img || ""}
-          alt={it.name}
-          width={400}
-          height={300}
-          className="w-full h-full object-cover"
-          loading="lazy"
-        />
+        <Image src={item.image} alt="" width={700} height={525} sizes="(max-width:640px) 100vw, (max-width:1024px) 45vw, 350px" className="w-full h-full object-cover" loading="lazy" />
       </div>
-
-      <div className="p-4 flex flex-col flex-1">
-        <div className="flex items-start justify-between gap-2 mb-3 min-h-[3rem]">
-          <h3
-            className="text-xs font-medium uppercase tracking-wide text-[var(--color-accent)] leading-snug max-w-[75%]"
-          >
-            {it.name}
-          </h3>
-          <span
-            className="text-lg font-light text-[var(--color-white)] shrink-0"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            ${price}
-          </span>
+      <div className="p-4 flex flex-col gap-3 flex-1">
+        <div className="flex items-start justify-between gap-2 min-h-[3rem]">
+          <h3 className="text-sm font-medium uppercase tracking-wide text-(--color-accent) leading-snug">{item.name}</h3>
+          <span className="shrink-0">{money(item.price)}</span>
         </div>
-
+        <p className="text-(--color-gray-muted) !text-sm mb-2">{item.desc || item.list.join(" · ")}</p>
+        <DishOptions id={item.id} note={note} onChange={setNote} onPairingAdd={(pairing) => onAdd(pairing, 1)} soldOut={soldOut} excluded={excluded} />
         <div className="mt-auto">
-
-        <div className="flex items-center justify-center gap-4 mb-3">
-          <button
-            type="button"
-            className="w-8 h-8 rounded-full border border-[var(--color-gray-border)] grid place-content-center text-[var(--color-white)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors"
-            onClick={() => setQty((n) => Math.max(1, n - 1))}
-            aria-label="Decrease quantity"
-          >
-            <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor"><path d="M5 12h14" strokeWidth="2" strokeLinecap="round"/></svg>
-          </button>
-          <span className="w-6 text-center text-[var(--color-white)]">{qty}</span>
-          <button
-            type="button"
-            className="w-8 h-8 rounded-full border border-[var(--color-gray-border)] grid place-content-center text-[var(--color-white)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors"
-            onClick={() => setQty((n) => Math.min(99, n + 1))}
-            aria-label="Increase quantity"
-          >
-            <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14" strokeWidth="2" strokeLinecap="round"/></svg>
-          </button>
+          <div className="flex items-center justify-center gap-4 mb-3">
+            <button type="button" disabled={unavailable || qty <= 1} className="w-11 h-11 rounded-full border border-(--color-gray-border) hover:border-(--color-accent) disabled:opacity-40" onClick={() => setQty(qty - 1)} aria-label={t(`Decrease quantity of ${item.name}`, `Reducir la cantidad de ${item.name}`, `Diminuir a quantidade de ${item.name}`)}>−</button>
+            <span className="w-6 text-center tabular-nums">{qty}</span>
+            <button type="button" disabled={unavailable || qty >= MAX_QUANTITY} className="w-11 h-11 rounded-full border border-(--color-gray-border) hover:border-(--color-accent) disabled:opacity-40" onClick={() => setQty(qty + 1)} aria-label={t(`Increase quantity of ${item.name}`, `Aumentar la cantidad de ${item.name}`, `Aumentar a quantidade de ${item.name}`)}>+</button>
+          </div>
+          <button type="button" disabled={unavailable} onClick={() => onAdd(item, qty, note)} className="btn-outline w-full text-xs tracking-wide">{unavailable ? t("Sold out", "Agotado", "Esgotado") : `${t(`Add ${qty} to cart`, `Añadir ${qty} al carrito`, `Adicionar ${qty} ao carrinho`)} · ${money(item.price * qty)}`}</button>
         </div>
-
-        <button
-          onClick={addToCart}
-          className="btn-outline w-full text-xs tracking-wide"
-        >
-          Add {qty} to Cart · ${total}
-        </button>
-        </div>{/* mt-auto */}
       </div>
     </article>
   );

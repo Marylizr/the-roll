@@ -1,9 +1,8 @@
 import MenuClient from "./MenuClient";
 
 export const metadata = {
-  title: "Menu",
-  description:
-    "Explore The Roll's full menu — signature rolls, sashimi platters, makis, and premium beverages. Freshly crafted with sustainable ingredients.",
+  title: "Sample Menu",
+  description: "Explore the sample menu of signature rolls, sashimi, makis and beverages in this interactive portfolio demo.",
 };
 
 export default function MenuPage() {

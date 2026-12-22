@@ -1,32 +1,36 @@
 "use client";
 import { useMemo, useState } from "react";
 import Image from "next/image";
+import {useLocale} from "@/lib/i18n";
 
 
 const BANNER = "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_1200/v1760377293/banner-location_vacz8h.png";
 const G1 = "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760462800/galery-restaurant_iifrlf.png";
 const G2 = "https://res.cloudinary.com/da6il8qmv/image/upload/f_auto,q_auto,w_700/v1760462800/galery-restaurant2_n6uw1v.png";
 
-const GALLERY = [
-  { src: BANNER, caption: "A serene atmosphere inspired by Okinawa's natural beauty" },
-  { src: G1,     caption: "Intimate dining rooms crafted for memorable occasions" },
-  { src: G2,     caption: "Every detail designed to transport you to Japan" },
+const gallery = (t) => [
+  { src: BANNER, caption: t("A serene atmosphere inspired by Okinawa's natural beauty","Un ambiente sereno inspirado en la belleza natural de Okinawa","Um ambiente sereno inspirado na beleza natural de Okinawa") },
+  { src: G1,     caption: t("Intimate dining rooms crafted for memorable occasions","Salones íntimos pensados para ocasiones memorables","Salas intimistas concebidas para ocasiões memoráveis") },
+  { src: G2,     caption: t("Every detail designed to transport you to Japan","Cada detalle te transporta a Japón","Cada pormenor transporta-te ao Japão") },
 ];
 
 export default function LocationsPage() {
+  const {t,locale,lang}=useLocale();
+  const GALLERY=gallery(t);
   return (
     <section className="pb-20">
       {/* Page header */}
       <div className="bg-[var(--color-dark-alt)] border-b border-[var(--color-gray-border)] py-16 px-6 text-center">
-        <h1
+        <p className="mb-3 text-xs font-medium uppercase tracking-[.22em] text-[var(--color-accent)]">{t("Portfolio concept · Example location","Concepto de portafolio · Ubicación de ejemplo","Conceito de portefólio · Localização de exemplo")}</p>
+        <h1 data-roll-intro="title"
           className="text-[var(--color-accent)] font-light"
           style={{ fontFamily: "var(--font-heading)" }}
         >
-          Our Location
+          {t("Our Location","Dónde estamos","Onde estamos")}
         </h1>
-        <div className="section-divider" />
+        <div data-roll-intro="divider" className="section-divider" />
         <p className="text-[var(--color-gray-muted)]">
-          Westbury, New York
+          {t("Westbury, New York","Westbury, Nueva York","Westbury, Nova Iorque")}
         </p>
       </div>
 
@@ -34,10 +38,10 @@ export default function LocationsPage() {
       <div className="max-w-5xl mx-auto px-6 py-10">
         <div className="rounded-3xl overflow-hidden border border-[var(--color-gray-border)] bg-[var(--color-dark-alt)] shadow-2xl">
           {/* Main image */}
-          <div className="aspect-[16/9] w-full overflow-hidden">
+          <div data-roll-motion="image" className="aspect-[16/9] w-full overflow-hidden">
             <Image
               src={BANNER}
-              alt="The Roll Westbury interior"
+              alt={t("The Roll Westbury interior","Interior de The Roll en Westbury","Interior do The Roll em Westbury")}
               width={1200}
               height={675}
               className="w-full h-full object-cover"
@@ -48,26 +52,26 @@ export default function LocationsPage() {
           {/* Info panel */}
           <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-6 p-6 lg:p-8">
             {/* Left */}
-            <div className="space-y-4">
+            <div data-roll-motion="left" className="space-y-4">
               <InfoRow icon={<PinIcon />} label={<><strong className="text-[var(--color-white)]">Westbury, NY</strong><br />920 Merchants Concourse<br />Westbury, NY 11590</>} />
-              <InfoRow icon={<PhoneIcon />} label={<><span className="text-[var(--color-accent)]">(516) 780-0892</span></>} />
-              <InfoRow icon={<InstagramIcon />} label={<span>@theRoll_NYC</span>} />
-              <InfoRow icon={<TiktokIcon />} label={<span>@theRoll_NYC</span>} />
-              <InfoRow icon={<MailIcon />} label={<span>hello@theroll.com</span>} />
+              <InfoRow icon={<PhoneIcon />} label={<><span className="text-[var(--color-accent)]">(516) 555-0142</span></>} />
+              <InfoRow icon={<InstagramIcon />} label={<span>@theroll_demo</span>} />
+              <InfoRow icon={<TiktokIcon />} label={<span>@theroll_demo</span>} />
+              <InfoRow icon={<MailIcon />} label={<span>hello@example.com</span>} />
             </div>
 
             {/* Right */}
-            <div className="flex flex-col gap-6">
+            <div data-roll-motion="right" className="flex flex-col gap-6">
               <div className="rounded-2xl border border-[var(--color-gray-border)] bg-[var(--color-dark)] p-5">
                 <h4 className="text-xs tracking-widest uppercase text-[var(--color-gray-muted)] mb-3">
-                  Customer Reviews
+                  {t("Sample rating","Valoración de ejemplo","Avaliação de exemplo")}
                 </h4>
                 <div className="flex items-end gap-2 mb-2">
                   <span
                     className="text-3xl font-light text-[var(--color-white)]"
                     style={{ fontFamily: "var(--font-heading)" }}
                   >
-                    4.7
+                    {lang==="en"?"4.7":"4,7"}
                   </span>
                   <span className="text-[var(--color-gray-muted)] mb-0.5">/ 5</span>
                 </div>
@@ -79,12 +83,12 @@ export default function LocationsPage() {
 
               <div className="rounded-2xl border border-[var(--color-gray-border)] bg-[var(--color-dark)] p-5">
                 <h4 className="text-xs tracking-widest uppercase text-[var(--color-gray-muted)] mb-3">
-                  Hours
+                  {t("Example hours","Horario de ejemplo","Horário de exemplo")}
                 </h4>
                 <p className="text-[var(--color-gray-muted)] text-sm leading-relaxed">
-                  Monday – Sunday<br />
-                  <span className="text-[var(--color-accent)]">12:00 – 4:00 PM</span><br />
-                  <span className="text-[var(--color-accent)]">7:00 – 11:00 PM</span>
+                  {t("Monday – Sunday","Lunes a domingo","Segunda a domingo")}<br />
+                  <span className="text-[var(--color-accent)]">{t("12:00 – 4:00 PM","12:00 – 16:00","12:00 – 16:00")}</span><br />
+                  <span className="text-[var(--color-accent)]">{t("7:00 – 11:00 PM","19:00 – 23:00","19:00 – 23:00")}</span>
                 </p>
               </div>
             </div>
@@ -94,11 +98,11 @@ export default function LocationsPage() {
 
       {/* Gallery carousel */}
       <div className="max-w-6xl mx-auto px-6 mt-6">
-        <h2
+        <h2 data-roll-motion="title"
           className="text-center text-[var(--color-accent)] font-light mb-8"
           style={{ fontFamily: "var(--font-heading)" }}
         >
-          Gallery
+          {t("Gallery","Galería","Galeria")}
         </h2>
         <GalleryCarousel images={GALLERY} />
       </div>
@@ -107,6 +111,7 @@ export default function LocationsPage() {
 }
 
 function GalleryCarousel({ images }) {
+  const {t}=useLocale();
   const [idx, setIdx] = useState(0);
   const total = images.length;
 
@@ -120,14 +125,14 @@ function GalleryCarousel({ images }) {
   return (
     <div className="relative">
       <button
-        aria-label="Previous"
+        aria-label={t("Previous","Anterior","Anterior")}
         onClick={prev}
         className="hidden md:flex absolute -left-5 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full border border-[var(--color-gray-border)] bg-[var(--color-dark-alt)] items-center justify-center text-[var(--color-white)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors z-10"
       >
         ‹
       </button>
       <button
-        aria-label="Next"
+        aria-label={t("Next","Siguiente","Seguinte")}
         onClick={next}
         className="hidden md:flex absolute -right-5 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full border border-[var(--color-gray-border)] bg-[var(--color-dark-alt)] items-center justify-center text-[var(--color-white)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors z-10"
       >
@@ -136,7 +141,7 @@ function GalleryCarousel({ images }) {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {visible.map((item, i) => (
-          <figure key={`${idx}-${i}`} className="rounded-2xl overflow-hidden border border-[var(--color-gray-border)] bg-[var(--color-dark-alt)] shadow-lg relative">
+          <figure data-roll-motion="card" key={`${idx}-${i}`} className="rounded-2xl overflow-hidden border border-[var(--color-gray-border)] bg-[var(--color-dark-alt)] shadow-lg relative">
             <div className="relative">
               <Image
                 src={item.src}
@@ -148,8 +153,8 @@ function GalleryCarousel({ images }) {
               />
               {i === 1 && (
                 <div className="md:hidden absolute inset-0 flex items-center justify-between px-3">
-                  <button onClick={prev} className="h-9 w-9 rounded-full bg-black/50 flex items-center justify-center text-white" aria-label="Previous">‹</button>
-                  <button onClick={next} className="h-9 w-9 rounded-full bg-black/50 flex items-center justify-center text-white" aria-label="Next">›</button>
+                  <button onClick={prev} className="h-9 w-9 rounded-full bg-black/50 flex items-center justify-center text-white" aria-label={t("Previous","Anterior","Anterior")}>‹</button>
+                  <button onClick={next} className="h-9 w-9 rounded-full bg-black/50 flex items-center justify-center text-white" aria-label={t("Next","Siguiente","Seguinte")}>›</button>
                 </div>
               )}
             </div>
