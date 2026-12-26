@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale } from "@/lib/i18n";
 import { catalogGroup, catalogSearch, localizeItem } from "@/lib/catalogLocale";
 import Image from "next/image";
@@ -20,11 +20,39 @@ export default function TableClient({ id }) {
 
   const { tables } = useTableDemo();
   const table = tables[id];
+  const sidebarRef = useRef(null);
+  const hasTable = Boolean(table);
+
+  // Keep the summary nearby only while the whole panel fits below the header.
+  // Long tabs and payment lists must travel with the page, not stick out of view.
+  useEffect(() => {
+    const sidebar = sidebarRef.current;
+    if (!hasTable || !sidebar || typeof ResizeObserver === "undefined") return;
+    const updateFit = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const header = document.querySelector("body header")?.getBoundingClientRect().height ?? 0;
+      const inset = Math.max(6 * rem, header + .5 * rem);
+      sidebar.dataset.sticky = String(sidebar.getBoundingClientRect().height + inset + rem <= window.innerHeight);
+    };
+    const observer = new ResizeObserver(updateFit);
+    observer.observe(sidebar);
+    window.addEventListener("resize", updateFit);
+    updateFit();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateFit);
+      delete sidebar.dataset.sticky;
+    };
+  }, [hasTable]);
   const { assignment } = useFloorDemo();
   const reserved = !table && assignment?.id === id && !assignment.sessionId;
   const { soldOut } = useMenuDemo();
   const [excluded, setExcluded] = useState([]);
   const [group, setGroup] = useState("all");
+  const [visibleGroup, setVisibleGroup] = useState(null);
+  const railRef = useRef(null);
+  const resultsRef = useRef(null);
+  const categoryJump = useRef(false);
   const [query, setQuery] = useState("");
   const [draftState, setDraft] = useState({ sessionId: null, lines: {} });
   const [reviewState, setReviewState] = useState(null);
@@ -43,6 +71,66 @@ export default function TableClient({ id }) {
   const search = catalogSearch(query.trim());
   const results = dishes.map((dish) => ({ ...dish, ...localizeItem(dish, lang) })).filter((dish) => (group === "all" || dish.group === group) && matchesAllergenFilter(dish.id, excluded) &&
     (!search || [dish.name, dish.desc, ...(dish.list ?? [])].some((value) => catalogSearch(value).includes(search))));
+
+  const groups = MENU_GROUPS.map(([key]) => [key, catalogGroup(key, t), results.filter(dish => dish.group === key)]).filter(([, , items]) => items.length);
+  const visibleGroupKeys = groups.map(([key]) => key).join("|");
+
+  function chooseCategory(key) {
+    if (key === group) return;
+    categoryJump.current = window.matchMedia("(max-width:740px)").matches;
+    setGroup(key);
+  }
+
+  // On mobile, switching the filter while deep in the catalog keeps the new
+  // results immediately below the compact rail rather than above the viewport.
+  useEffect(() => {
+    const rail = railRef.current;
+    const content = resultsRef.current;
+    if (!categoryJump.current || !rail || !content) return;
+    categoryJump.current = false;
+    const offset = (document.querySelector("body > header")?.getBoundingClientRect().height ?? 80) + rail.getBoundingClientRect().height + 8;
+    window.scrollBy({top: content.getBoundingClientRect().top - offset, behavior:"instant"});
+  }, [group]);
+
+  // In the grouped "All" view, distinguish the current visible section from
+  // the actual filter selection (All stays selected). Never jump vertically
+  // while the customer is reading or adding dishes.
+  useEffect(() => {
+    const rail = railRef.current;
+    const content = resultsRef.current;
+    if (!canOrder || group !== "all" || !rail || !content) return;
+    let frame = 0;
+    const refresh = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!window.matchMedia("(max-width:740px)").matches) { setVisibleGroup(null); return; }
+        const line = Math.max(0, rail.getBoundingClientRect().bottom) + 10;
+        const sections = [...content.querySelectorAll("[data-menu-section]")];
+        const current = sections.find(section => {
+          const box = section.getBoundingClientRect();
+          return box.bottom > line && box.top < window.innerHeight && line < window.innerHeight;
+        });
+        setVisibleGroup(current?.dataset.menuSection ?? null);
+      });
+    };
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(refresh) : null;
+    observer?.observe(content);
+    window.addEventListener("scroll", refresh, {passive:true});
+    window.addEventListener("resize", refresh);
+    refresh();
+    return () => { observer?.disconnect(); cancelAnimationFrame(frame); window.removeEventListener("scroll", refresh); window.removeEventListener("resize", refresh); };
+  }, [canOrder, group, visibleGroupKeys]);
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail || !window.matchMedia("(max-width:740px)").matches) return;
+    const key = group === "all" ? visibleGroup ?? "all" : group;
+    const pill = rail.querySelector(`[data-category="${key}"]`);
+    if (!pill) return;
+    const bounds = rail.getBoundingClientRect(), button = pill.getBoundingClientRect();
+    if (button.left < bounds.left + 5) rail.scrollLeft += button.left - bounds.left - 5;
+    else if (button.right > bounds.right - 5) rail.scrollLeft += button.right - bounds.right + 5;
+  }, [group, visibleGroup]);
 
   function change(id, qty, note) {
     if (!canOrder) return;
@@ -98,19 +186,25 @@ export default function TableClient({ id }) {
             <label className={s.search}>{t("Search the menu", "Buscar en la carta", "Pesquisar na ementa")}
               <input value={query} type="search" placeholder={t("Try salmon or matcha", "Prueba con salmón o matcha", "Experimenta salmão ou matcha")} onChange={(e) => setQuery(e.target.value)} />
             </label>
-            <div className={s.filters} role="group" aria-label={t("Menu category", "Categoría de la carta", "Categoria da ementa")}>
-              {[["all", t("All", "Todo", "Tudo")], ...MENU_GROUPS].map(([key, label]) => <button key={key} type="button" aria-pressed={group === key} onClick={() => setGroup(key)}>{key === "all" ? label : catalogGroup(key, t)}</button>)}
-            </div>
             <SmartMenuFilters excluded={excluded} setExcluded={setExcluded} />
-            {results.length === 0 && <p>{t("No dishes match. Try a different search or category.", "No hay platos que coincidan. Prueba otra búsqueda o categoría.", "Não há pratos correspondentes. Experimenta outra pesquisa ou categoria.")}</p>}
-            <ul className={s.dishes}>
-              {results.map((dish) => {
+            <div ref={railRef} className={s.categoryRail} role="group" aria-label={t("Menu category", "Categoría de la carta", "Categoria da ementa")}>
+              {[["all", t("All", "Todo", "Tudo")], ...MENU_GROUPS].map(([key, label]) => <button key={key} type="button" data-category={key} aria-pressed={group === key} aria-current={group === "all" && key === visibleGroup ? "location" : undefined} onClick={() => chooseCategory(key)}>{key === "all" ? label : catalogGroup(key, t)}</button>)}
+            </div>
+            <div ref={resultsRef} className={s.categoryResults}>
+            {results.length === 0 && <div className={s.emptyResults}>
+              <p role="status">{t("No dishes match. Try a different search or category.", "No hay platos que coincidan. Prueba otra búsqueda o categoría.", "Não há pratos correspondentes. Experimenta outra pesquisa ou categoria.")}</p>
+              <button type="button" className={s.secondary} onClick={() => {setQuery("");setExcluded([]);chooseCategory("all");}}>{t("Clear filters", "Quitar filtros", "Limpar filtros")}</button>
+            </div>}
+            {groups.map(([key,title,items]) => <section key={key} data-menu-section={key} aria-labelledby={`table-menu-${key}`} className={s.categorySection}>
+              <h3 id={`table-menu-${key}`} className={s.categoryHeading}>{title}</h3>
+              <ul className={s.dishes}>
+              {items.map((dish) => {
                 const qty = draft[dish.id]?.qty ?? 0;
                 const unavailable = soldOut.includes(dish.id);
                 return <li key={dish.id} className={s.dish}>
                   <Image src={dish.image} alt="" width={148} height={148} className={s.dishPhoto} />
                   <div className={s.dishCopy}>
-                    <h3>{dish.name}</h3>
+                    <h4>{dish.name}</h4>
                     <p>{dish.desc ?? dish.list?.join(" · ")}</p>
                     <strong>{moneyCents(Math.round(dish.price * 100))}</strong>
                     {unavailable && <p className={s.soldOut} role="status">{t("Sold out","Agotado","Esgotado")}</p>}
@@ -127,10 +221,12 @@ export default function TableClient({ id }) {
                   </label>}
                 </li>;
               })}
-            </ul>
+              </ul>
+            </section>)}
+            </div>
           </section>}
 
-          <aside id="table-bill" className={s.sidebar} aria-label={t("Your round and table bill", "Tu ronda y la cuenta", "O teu pedido e a conta")}>
+          <aside id="table-bill" ref={sidebarRef} className={s.sidebar} aria-label={t("Your round and table bill", "Tu ronda y la cuenta", "O teu pedido e a conta")}>
             {canOrder && <section className={s.panel} aria-labelledby="next-round">
               <div className={s.billHeading}><h2 id="next-round">{review ? t("Review this round", "Revisar esta ronda", "Rever este pedido") : t("Next round", "Siguiente ronda", "Próximo pedido")}</h2><a className={s.billLink} href="#table-menu">{t("Back to menu", "Volver a la carta", "Voltar à ementa")}</a></div>
               {lines.length === 0 ? <p>{t("Choose dishes to start your next round.", "Elige platos para empezar la siguiente ronda.", "Escolhe os pratos para começar o próximo pedido.")}</p> : <>
