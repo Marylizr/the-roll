@@ -13,6 +13,12 @@ import { useTableDemo, openTable, sendRound, requestHelp, payOnline, requestCash
 import s from "./table.module.css";
 
 const dishes = MENU_GROUPS.flatMap(([group, , items]) => items.map((item) => ({ ...item, group })));
+function revealCategoryPill(rail, pill) {
+  if (!rail || !pill || !window.matchMedia("(max-width:740px)").matches) return;
+  const bounds = rail.getBoundingClientRect(), button = pill.getBoundingClientRect();
+  if (button.left < bounds.left + 5) rail.scrollLeft += button.left - bounds.left - 5;
+  else if (button.right > bounds.right - 5) rail.scrollLeft += button.right - bounds.right + 5;
+}
 export default function TableClient({ id }) {
   const { lang, locale, t } = useLocale();
   const STAGES = { received: t("Received", "Recibida", "Recebido"), preparing: t("In the kitchen", "En cocina", "Na cozinha"), ready: t("Ready to serve", "Lista para servir", "Pronto a servir"), served: t("Served", "Servida", "Servido") };
@@ -127,9 +133,10 @@ export default function TableClient({ id }) {
     const key = group === "all" ? visibleGroup ?? "all" : group;
     const pill = rail.querySelector(`[data-category="${key}"]`);
     if (!pill) return;
-    const bounds = rail.getBoundingClientRect(), button = pill.getBoundingClientRect();
-    if (button.left < bounds.left + 5) rail.scrollLeft += button.left - bounds.left - 5;
-    else if (button.right > bounds.right - 5) rail.scrollLeft += button.right - bounds.right + 5;
+    // A scroll-spy update must not pull the horizontal rail away from the
+    // button a keyboard user has just focused.
+    if (group === "all" && rail.contains(document.activeElement) && document.activeElement !== pill) return;
+    revealCategoryPill(rail, pill);
   }, [group, visibleGroup]);
 
   function change(id, qty, note) {
@@ -188,7 +195,7 @@ export default function TableClient({ id }) {
             </label>
             <SmartMenuFilters excluded={excluded} setExcluded={setExcluded} />
             <div ref={railRef} className={s.categoryRail} role="group" aria-label={t("Menu category", "Categoría de la carta", "Categoria da ementa")}>
-              {[["all", t("All", "Todo", "Tudo")], ...MENU_GROUPS].map(([key, label]) => <button key={key} type="button" data-category={key} aria-pressed={group === key} aria-current={group === "all" && key === visibleGroup ? "location" : undefined} onClick={() => chooseCategory(key)}>{key === "all" ? label : catalogGroup(key, t)}</button>)}
+              {[["all", t("All", "Todo", "Tudo")], ...MENU_GROUPS].map(([key, label]) => <button key={key} type="button" data-category={key} aria-pressed={group === key} aria-current={group === "all" && key === visibleGroup ? "location" : undefined} onFocus={(event) => revealCategoryPill(railRef.current, event.currentTarget)} onClick={() => chooseCategory(key)}>{key === "all" ? label : catalogGroup(key, t)}</button>)}
             </div>
             <div ref={resultsRef} className={s.categoryResults}>
             {results.length === 0 && <div className={s.emptyResults}>
