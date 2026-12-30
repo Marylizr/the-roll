@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocale } from "@/lib/i18n";
 import { useFloorDemo } from "@/lib/floorStore";
 import { localizeItem } from "@/lib/catalogLocale";
+import {sharedToken} from "@/lib/tableTransport";
 import Link from "next/link";
 import {
   TABLE_IDS, useTableDemo, advanceOrder, clearHelp, confirmCash, resetTable, openTable,
@@ -38,7 +39,8 @@ export default function ServiceClient() {
   };
 
   const { assignment } = useFloorDemo();
-  const { tables = {} } = useTableDemo() || {};
+  const { tables = {}, shared, offline, guestLinks, training } = useTableDemo() || {};
+  const guestUrl=id=>guestLinks?.[id]?guestLinks[id]+"&lang="+lang:`/table/${id}?lang=${lang}`;
   const [history, setHistory] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
   const [notice, setNotice] = useState({ lang, text: "" });
@@ -75,11 +77,12 @@ export default function ServiceClient() {
           <div className={styles.kicker}>The Roll <span aria-hidden="true">/</span> {t("Staff demo", "Demo del equipo", "Demonstração da equipa")}</div>
           <h1>{t("Kitchen & till", "Cocina y caja", "Cozinha e caixa")}</h1>
           <p>{t("Prepare each round, answer table calls and settle demo tabs.", "Prepara los pedidos, atiende los avisos y cierra las cuentas de la demo.", "Prepara os pedidos, atende as chamadas e fecha as contas da demonstração.")}</p>
-          <p className={styles.demo}>{t("Simulation only. Open a guest view in this browser to see live demo updates. No real orders or payments.", "Solo una simulación. Abre una mesa en este navegador para ver las actualizaciones. No hay pedidos ni pagos reales.", "Apenas uma simulação. Abre a vista de uma mesa neste navegador para veres as atualizações. Não há pedidos nem pagamentos reais.")}</p>
+          <p className={styles.demo}>{shared?t("Shared local kitchen · Updates across devices.","Cocina local compartida · Actualización entre dispositivos.","Cozinha local partilhada · Atualização entre dispositivos."):t("Simulation only. Open a guest view in this browser to see live demo updates. No real orders or payments.", "Solo una simulación. Abre una mesa en este navegador para ver las actualizaciones. No hay pedidos ni pagos reales.", "Apenas uma simulação. Abre a vista de uma mesa neste navegador para veres as atualizações. Não há pedidos nem pagamentos reais.")}</p>
           <nav className={styles.quickLinks} aria-label={t("Staff tools","Herramientas del equipo","Ferramentas da equipa")}>
+            {shared&&<Link className={styles.secondary} href={`/table?room=${sharedToken()}&lang=${lang}`}>{t("Table QR codes","QR de las mesas","QR das mesas")}</Link>}
             <Link className={styles.secondary} href="/service/waitlist">{t("Manage waitlist", "Gestionar lista de espera", "Gerir lista de espera")}</Link>
             <Link className={styles.secondary} href="/service/floor">{t("Floor plan","Plano de sala","Planta da sala")}</Link>
-            <Link className={styles.secondary} href="/service/menu">{t("Menu availability","Disponibilidad de la carta","Disponibilidade da ementa")}</Link>
+            <Link className={styles.secondary} href={shared?`/service/menu?room=${sharedToken()}&lang=${lang}`:"/service/menu"}>{t("Menu availability","Disponibilidad de la carta","Disponibilidade da ementa")}</Link>
           </nav>
         </div>
       </section>
@@ -90,7 +93,7 @@ export default function ServiceClient() {
           <div><dt>{t("Help requests", "Avisos de mesa", "Pedidos de assistência")}</dt><dd>{help.length}</dd></div>
           <div><dt>{t("Cash due", "Efectivo pendiente", "Numerário pendente")}</dt><dd>{cash.length}</dd></div>
         </dl>
-        <p role="status" className={styles.feedback}>{message}</p>
+        <p role="status" className={styles.feedback}>{offline?t("Disconnected. Check Wi-Fi.","Sin conexión. Revisa la wifi.","Sem ligação. Verifica o Wi-Fi."):message}</p>
 
         <div className={styles.dashboard}>
           <div className={styles.left}>
@@ -124,7 +127,7 @@ export default function ServiceClient() {
                 <div className={styles.empty}>
                   <strong>{history ? t("No served rounds yet", "Aún no se ha servido ninguna ronda", "Ainda não foi servido nenhum pedido") : t("The kitchen is clear", "No hay pedidos pendientes", "Não há pedidos pendentes")}</strong>
                   <p>{history ? t("Completed rounds appear here until their table is reset.", "Las rondas completadas aparecen aquí hasta que se reinicie la mesa.", "Os pedidos concluídos aparecem aqui até que a mesa seja reposta.") : t("Send a round from any guest table and its dishes will appear here.", "Envía una ronda desde cualquier mesa y sus platos aparecerán aquí.", "Envia um pedido de qualquer mesa e os pratos aparecem aqui.")}</p>
-                  {!history && <Link className={styles.secondary} href={`/table/1?lang=${lang}`} target="_blank" rel="noopener">{t("Open guest view for table 1", "Abrir vista de cliente de la mesa 1", "Abrir vista de cliente da mesa 1")} <span aria-hidden="true">↗</span></Link>}
+                  {!history && <Link className={styles.secondary} href={guestUrl("1")} target="_blank" rel="noopener">{t("Open guest view for table 1", "Abrir vista de cliente de la mesa 1", "Abrir vista de cliente da mesa 1")}</Link>}
                 </div>
               ) : (
                 <div className={styles.ticketList}>
@@ -138,7 +141,7 @@ export default function ServiceClient() {
                             <h3>{t("Table", "Mesa", "Mesa")} {ticket.tableId}</h3>
                             <p>{t("Round", "Ronda", "Pedido")} {ticket.round}{ticketTime(ticket.createdAt, locale) ? ` · ${ticketTime(ticket.createdAt, locale)}` : ""}</p>
                           </div>
-                          <TableBadge state={ticket.status}>{status.label}</TableBadge>
+                          <TableBadge state={ticket.status}>{training && ticket.status==="received" && !ticket.kitchenConfirmed ? t("Awaiting kitchen confirmation","Pendiente de confirmación de cocina","A aguardar confirmação da cozinha") : status.label}</TableBadge>
                         </div>
                         <ul className={styles.items}>
                           {ticket.items.map((item, index) => (
@@ -147,7 +150,7 @@ export default function ServiceClient() {
                             </li>
                           ))}
                         </ul>
-                        {status.action && (
+                        {status.action && (!training || ticket.status==="ready") && (
                           <button type="button" className={styles.primary}
                             aria-label={t(`${status.action} for table ${ticket.tableId}, round ${ticket.round}`, `${status.action} para la mesa ${ticket.tableId}, ronda ${ticket.round}`, `${status.action} na mesa ${ticket.tableId}, pedido ${ticket.round}`)}
                             onClick={() => run(() => advanceOrder(ticket.tableId, ticket.id, ticket.status), `${t("Table","Mesa","Mesa")} ${ticket.tableId}, ${t("round","ronda","pedido")} ${ticket.round}: ${ticket.status === "received" ? t("preparing","en preparación","em preparação") : ticket.status === "preparing" ? t("ready to serve","lista para servir","pronto a servir") : t("served","servida","servido")}.`)}>
@@ -206,8 +209,8 @@ export default function ServiceClient() {
                         <button className={styles.primary} type="button" aria-label={t(`Open a tab for table ${id}`, `Abrir cuenta de la mesa ${id}`, `Abrir conta da mesa ${id}`)}
                           onClick={() => run(() => openTable(id), t(`Table ${id} is open for demo orders.`, `Mesa ${id} abierta para pedidos simulados.`, `Mesa ${id} aberta para pedidos de demonstração.`))}>{t("Open tab", "Abrir cuenta", "Abrir conta")}</button>
                       )}
-                      {!current && <Link aria-label={t(`Open guest view for table ${id} in a new tab`, `Abrir la vista de cliente de la mesa ${id} en otra pestaña`, `Abrir a vista de cliente da mesa ${id} noutro separador`)} href={`/table/${id}?lang=${lang}`}
-                        target="_blank" rel="noopener" className={styles.tableLink}>{t("Guest view", "Vista de cliente", "Vista de cliente")} <span aria-hidden="true">↗</span></Link>}
+                      {!current && <Link aria-label={t(`Open guest view for table ${id} in a new tab`, `Abrir la vista de cliente de la mesa ${id} en otra pestaña`, `Abrir a vista de cliente da mesa ${id} noutro separador`)} href={guestUrl(id)}
+                        target="_blank" rel="noopener" className={styles.tableLink}>{t("Guest view", "Vista de cliente", "Vista de cliente")}</Link>}
                     </div>
                     {current && (
                       <div className={styles.confirm} aria-label={t(`Confirm action for table ${id}`, `Confirmar acción de la mesa ${id}`, `Confirmar ação da mesa ${id}`)}>

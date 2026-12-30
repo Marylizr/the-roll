@@ -317,3 +317,15 @@ p, li {
 .roll-language select{appearance:none;min-height:44px;width:62px;padding:0 20px 0 9px;border:1px solid #c9a96e55;border-radius:999px;background:#14120f;color:inherit;font-family:var(--font-body);font-size:.77rem;cursor:pointer;font-weight:600}
 .roll-language svg{position:absolute;right:9px;pointer-events:none;width:11px;height:11px}
 .roll-language select:focus-visible{outline:2px solid #e8c98a;outline-offset:3px}
+@media (max-width: 767px) {
+  .roll-language::before {
+    content: "";
+    position: absolute;
+    inset: 8px 0;
+    border: 1px solid #c9a96e55;
+    border-radius: 999px;
+    background: #14120f;
+    pointer-events: none;
+  }
+  .roll-language select { position: relative; border-color: transparent; background: transparent; }
+}

@@ -10,6 +10,7 @@ import { matchesAllergenFilter } from "@/lib/menuAttributes";
 import { SmartMenuFilters, DishDetails, PairingSuggestion } from "@/components/SmartMenu";
 import { MENU_GROUPS } from "@/lib/cartStoreCatalog";
 import { useTableDemo, openTable, sendRound, requestHelp, payOnline, requestCash, getSettlement, moneyCents, runTableAction } from "@/lib/tableStore";
+import { sharedToken } from "@/lib/tableTransport";
 import s from "./table.module.css";
 
 const dishes = MENU_GROUPS.flatMap(([group, , items]) => items.map((item) => ({ ...item, group })));
@@ -21,13 +22,17 @@ function revealCategoryPill(rail, pill) {
 }
 export default function TableClient({ id }) {
   const { lang, locale, t } = useLocale();
-  const STAGES = { received: t("Received", "Recibida", "Recebido"), preparing: t("In the kitchen", "En cocina", "Na cozinha"), ready: t("Ready to serve", "Lista para servir", "Pronto a servir"), served: t("Served", "Servida", "Servido") };
+  const STAGES = { received: t("Received", "Recibida", "Recebido"), preparing: t("Preparing", "En preparación", "Em preparação"), ready: t("Ready to serve", "Lista para servir", "Pronto a servir"), served: t("Served", "Servida", "Servido") };
   const PAYMENTS = { online: t("Online payment (demo)", "Pago en línea (demo)", "Pagamento online (demonstração)"), cash: t("Cash at the counter (demo)", "Efectivo en caja (demo)", "Numerário na caixa (demonstração)") };
 
-  const { tables } = useTableDemo();
+  const { tables, shared, offline, training, trainingReady } = useTableDemo();
   const table = tables[id];
+  const submitting = useRef(false);
   const sidebarRef = useRef(null);
   const hasTable = Boolean(table);
+  const helpLabel = table?.helpRequested
+    ? t("Help requested", "Aviso enviado", "Assistência pedida")
+    : t("Ask the team for help", "Pedir ayuda al equipo", "Pedir ajuda à equipa");
 
   // Keep the summary nearby only while the whole panel fits below the header.
   // Long tabs and payment lists must travel with the page, not stick out of view.
@@ -52,6 +57,16 @@ export default function TableClient({ id }) {
   }, [hasTable]);
   const { assignment } = useFloorDemo();
   const reserved = !table && assignment?.id === id && !assignment.sessionId;
+  const [entryFailed, setEntryFailed] = useState(false);
+  const [entryAttempt, retryEntry] = useState(0);
+  useEffect(() => {
+    if (hasTable || reserved || offline || (sharedToken() && !shared)) return;
+    let active = true;
+    runTableAction(() => openTable(id))
+      .then(ok => { if (active) setEntryFailed(!ok); })
+      .catch(() => { if (active) setEntryFailed(true); });
+    return () => { active = false; };
+  }, [id, hasTable, reserved, offline, shared, entryAttempt]);
   const { soldOut } = useMenuDemo();
   const [excluded, setExcluded] = useState([]);
   const [group, setGroup] = useState("all");
@@ -147,6 +162,8 @@ export default function TableClient({ id }) {
   }
 
   async function action(fn, args, success, after) {
+    if(submitting.current)return;
+    submitting.current=true;
     try {
       const result = await runTableAction(() => fn(...args));
       if (result === false || result?.ok === false || result?.error) {
@@ -157,7 +174,7 @@ export default function TableClient({ id }) {
       after?.();
     } catch {
       setMessage(t("Couldn’t complete that step. Check the latest table status and try again.", "No se pudo completar ese paso. Consulta el estado de la mesa y vuelve a intentarlo.", "Não foi possível concluir esse passo. Consulta o estado da mesa e volta a tentar."));
-    }
+    } finally { submitting.current=false; }
   }
 
   return (
@@ -165,21 +182,20 @@ export default function TableClient({ id }) {
       <header className={s.intro}>
         <p className={s.kicker}>{t("The Roll · Tableside", "The Roll · En tu mesa", "The Roll · À mesa")}</p>
         <h1 id="table-title">{t("Table", "Mesa", "Mesa")} {id.padStart(2, "0")}</h1>
-        <p className={s.introCopy}>{t("Order another round whenever you like. Settle the tab when you’re ready.", "Pide otra ronda cuando quieras. Paga la cuenta cuando estés listo.", "Faz outro pedido quando quiseres. Paga a conta quando estiveres pronto.")}</p>
-        <p className={s.demo}>{t("Interactive demo · No real food orders, staff calls or payments", "Demo interactiva · Sin pedidos, avisos ni pagos reales", "Demonstração interativa · Sem pedidos, chamadas ou pagamentos reais")}</p>
+        <p className={s.introCopy}>{training ? t("Choose your dishes and follow each round here.", "Elige tus platos y sigue aquí cada ronda.", "Escolhe os teus pratos e acompanha aqui cada pedido.") : t("Order another round whenever you like. Settle the tab when you’re ready.", "Pide otra ronda cuando quieras. Paga la cuenta cuando estés listo.", "Faz outro pedido quando quiseres. Paga a conta quando estiveres pronto.")}</p>
+        <p className={s.demo}>{training ? t("Vendus training · No payments","Vendus en formación · Sin cobros","Vendus em formação · Sem pagamentos") : t("Interactive demo · No real food orders, staff calls or payments", "Demo interactiva · Sin pedidos, avisos ni pagos reales", "Demonstração interativa · Sem pedidos, chamadas ou pagamentos reais")}</p>
       </header>
 
-      <p className={s.status} aria-live="polite">{message}</p>
+      <p className={s.status} aria-live="polite">{offline?t("Disconnected. Check Wi-Fi.","Sin conexión. Revisa la wifi.","Sem ligação. Verifica o Wi-Fi."):message}</p>
       {!table && (
         <section className={`${s.panel} ${s.start}`}>
           {reserved ? <>
             <h2>{t("Reserved","Reservada","Reservada")}</h2>
             <p>{t("Ask staff to check you in before opening a tab.","Pide al equipo que confirme tu llegada antes de abrir la cuenta.","Pede à equipa que confirme a tua chegada antes de abrires a conta.")}</p>
-          </> : <>
-          <h2>{t("Start your table tab", "Abre la cuenta de tu mesa", "Abre a conta da tua mesa")}</h2>
-          <p>{t("Pick your first round and send it to the demo kitchen.", "Elige los primeros platos y envíalos a la cocina de la demo.", "Escolhe os primeiros pratos e envia-os à cozinha da demonstração.")}</p>
-          <button type="button" className={s.primary} onClick={() => action(openTable, [id], t("Table tab opened.", "Cuenta abierta.", "Conta aberta."))}>{t("Open table tab", "Abrir cuenta", "Abrir conta")}</button>
-          </>}
+          </> : entryFailed ? <>
+            <p role="alert">{t("The menu could not be loaded.", "No se pudo cargar la carta.", "Não foi possível carregar a ementa.")}</p>
+            <button type="button" className={s.primary} onClick={() => { setEntryFailed(false); retryEntry(n => n + 1); }}>{t("Retry", "Reintentar", "Tentar novamente")}</button>
+          </> : <p role="status">{t("Loading menu…", "Cargando la carta…", "A carregar a ementa…")}</p>}
         </section>
       )}
 
@@ -188,10 +204,11 @@ export default function TableClient({ id }) {
           {canOrder && <section className={s.menu} aria-labelledby="table-menu">
             <div className={s.menuHeading}>
               <h2 id="table-menu" className={s.jumpTarget}>{t("Choose your dishes", "Elige tus platos", "Escolhe os teus pratos")}</h2>
-              <a className={s.billLink} href="#table-bill">{t("View tab", "Ver cuenta", "Ver conta")}{count > 0 ? t(` · ${count} in draft`, ` · ${count} en borrador`, ` · ${count} no rascunho`) : ""}</a>
+              <a className={s.accountButton} href="#open-tab">{t("View tab", "Ver cuenta", "Ver conta")}</a>
             </div>
-            <label className={s.search}>{t("Search the menu", "Buscar en la carta", "Pesquisar na ementa")}
-              <input value={query} type="search" placeholder={t("Try salmon or matcha", "Prueba con salmón o matcha", "Experimenta salmão ou matcha")} onChange={(e) => setQuery(e.target.value)} />
+            <label className={s.search}>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>
+              <input value={query} type="search" aria-label={t("Search the menu", "Busca en la carta", "Pesquisar na ementa")} placeholder={t("Search the menu", "Busca en la carta", "Pesquisar na ementa")} onChange={(e) => setQuery(e.target.value)} />
             </label>
             <SmartMenuFilters excluded={excluded} setExcluded={setExcluded} />
             <div ref={railRef} className={s.categoryRail} role="group" aria-label={t("Menu category", "Categoría de la carta", "Categoria da ementa")}>
@@ -209,7 +226,7 @@ export default function TableClient({ id }) {
                 const qty = draft[dish.id]?.qty ?? 0;
                 const unavailable = soldOut.includes(dish.id);
                 return <li key={dish.id} className={s.dish}>
-                  <Image src={dish.image} alt="" width={148} height={148} className={s.dishPhoto} />
+                  <div className={s.photoFrame}><Image src={dish.image} alt="" width={440} height={440} className={s.dishPhoto} /></div>
                   <div className={s.dishCopy}>
                     <h4>{dish.name}</h4>
                     <p>{dish.desc ?? dish.list?.join(" · ")}</p>
@@ -235,7 +252,7 @@ export default function TableClient({ id }) {
 
           <aside id="table-bill" ref={sidebarRef} className={s.sidebar} aria-label={t("Your round and table bill", "Tu ronda y la cuenta", "O teu pedido e a conta")}>
             {canOrder && <section className={s.panel} aria-labelledby="next-round">
-              <div className={s.billHeading}><h2 id="next-round">{review ? t("Review this round", "Revisar esta ronda", "Rever este pedido") : t("Next round", "Siguiente ronda", "Próximo pedido")}</h2><a className={s.billLink} href="#table-menu">{t("Back to menu", "Volver a la carta", "Voltar à ementa")}</a></div>
+              <div className={s.roundHeading}><h2 id="next-round">{review ? t("Review this round", "Revisar esta ronda", "Rever este pedido") : t("Next round", "Siguiente ronda", "Próximo pedido")}</h2><a className={s.billLink} href="#table-menu">{t("Back to menu", "Volver a la carta", "Voltar à ementa")}</a></div>
               {lines.length === 0 ? <p>{t("Choose dishes to start your next round.", "Elige platos para empezar la siguiente ronda.", "Escolhe os pratos para começar o próximo pedido.")}</p> : <>
                 <ul className={s.lines}>{lines.map((line) => <li key={line.id}>
                   <span>{line.qty} × {localizeItem(line, lang).name}{line.note && <small>{line.note}</small>}</span>
@@ -244,20 +261,21 @@ export default function TableClient({ id }) {
                 <div className={s.totalLine}><span>{t("Round subtotal", "Subtotal de la ronda", "Subtotal do pedido")}</span><strong>{moneyCents(roundTotal)}</strong></div>
                 {review ? <>
                   {lines.some(line => soldOut.includes(line.id)) && <p role="status">{t("Remove sold-out dishes from the draft before sending.","Elimina del borrador los platos agotados antes de enviarlo.","Retira os pratos esgotados do rascunho antes de o enviares.")}</p>}
-                  <p>{t("This adds the round to your open tab and sends it to the simulated kitchen.", "Esto añade la ronda a tu cuenta y la envía a la cocina simulada.", "Isto adiciona o pedido à tua conta e envia-o à cozinha simulada.")}</p>
-                  <button type="button" className={s.primary} disabled={lines.some(line => soldOut.includes(line.id))} onClick={() => action(sendRound, [id, lines.map(({ id, name, price, qty, image, note }) => ({ id, name, price, qty, image, note: note.trim() })), table.sessionId], t("Round sent to the demo kitchen.", "Ronda enviada a la cocina de la demo.", "Pedido enviado para a cozinha da demonstração."), () => { setDraft({ sessionId: table.sessionId, lines: {} }); setReviewState(null); })}>{t("Send round to kitchen", "Enviar ronda a cocina", "Enviar pedido para a cozinha")}</button>
+                  <p>{training ? (trainingReady ? t("Send this round to the Vendus training kitchen.","Envía esta ronda a la cocina de Vendus en formación.","Envia este pedido para a cozinha Vendus em formação.") : t("Training kitchen unavailable.","La cocina de formación aún no está disponible.","Cozinha de formação indisponível.")) : t("This adds the round to your open tab and sends it to the simulated kitchen.", "Esto añade la ronda a tu cuenta y la envía a la cocina simulada.", "Isto adiciona o pedido à tua conta e envia-o à cozinha simulada.")}</p>
+                  <button type="button" className={`${s.primary} ${s.sendRound}`} disabled={(training && !trainingReady) || lines.some(line => soldOut.includes(line.id))} onClick={() => action(sendRound, [id, lines.map(({ id, name, price, qty, image, note }) => ({ id, name, price, qty, image, note: note.trim() })), table.sessionId], training ? t("Round recorded for Vendus training.","Ronda registrada para Vendus en formación.","Pedido registado para Vendus em formação.") : t("Round sent to the demo kitchen.", "Ronda enviada a la cocina de la demo.", "Pedido enviado para a cozinha da demonstração."), () => { setDraft({ sessionId: table.sessionId, lines: {} }); setReviewState(null); })}>{t("Send round to kitchen", "Enviar ronda a cocina", "Enviar pedido para a cozinha")}</button>
                   <button type="button" className={s.secondary} onClick={() => setReviewState(null)}>{t("Keep editing", "Seguir editando", "Continuar a editar")}</button>
                 </> : <button type="button" className={s.primary} onClick={() => setReviewState(table.sessionId)}>{t("Review round", "Revisar ronda", "Rever pedido")}</button>}
               </>}
             </section>}
 
             <section className={s.panel} aria-labelledby="open-tab">
-              <div className={s.billHeading}><h2 id="open-tab">{t("Your table tab", "La cuenta de tu mesa", "A conta da tua mesa")}</h2><span className={s.chip}>{table.status === "paid" ? t("Settled", "Pagada", "Paga") : table.status === "cash_pending" ? t("Cash pending", "Pendiente de efectivo", "Numerário pendente") : totals.paidCents > 0 ? t("Part-paid","Pago parcial","Pagamento parcial") : t("Open", "Abierta", "Aberta")}</span></div>
+              <div className={s.accountHeading}><h2 id="open-tab">{t("Your table tab", "La cuenta de tu mesa", "A conta da tua mesa")}</h2> {table.status !== "paid" && <button type="button" className={s.helpButton} aria-label={helpLabel} title={helpLabel} disabled={table.helpRequested} onClick={() => action(requestHelp, [id, table.sessionId], t("Help requested from the demo staff.", "Aviso enviado al equipo de la demo.", "Pedido de assistência enviado à equipa da demonstração."))}>{table.helpRequested ? <span aria-hidden="true">✓</span> : <span aria-hidden="true" className={s.helpSymbol}>help</span>}</button>}<div className={s.accountMeta}><span className={s.chip}>{table.status === "paid" ? t("Settled", "Pagada", "Paga") : table.status === "cash_pending" ? t("Cash pending", "Pendiente de efectivo", "Numerário pendente") : totals.paidCents > 0 ? t("Part-paid","Pago parcial","Pagamento parcial") : t("Open", "Abierta", "Aberta")}</span></div></div>
               {table.orders.length === 0 ? <p>{t("Sent rounds and kitchen updates will appear here.", "Aquí aparecerán las rondas enviadas y las novedades de cocina.", "Os pedidos enviados e as atualizações da cozinha aparecem aqui.")}</p> : (
                 <ol className={s.rounds} aria-label={t("Rounds sent to the kitchen", "Rondas enviadas a cocina", "Pedidos enviados para a cozinha")}>
                   {table.orders.map((order, index) => <li key={order.id}>
-                    <div className={s.billHeading}><strong>{t("Round", "Ronda", "Pedido")} {index + 1}</strong><span className={s.chip} role="status">{STAGES[order.status] ?? order.status}</span></div>
+                    <div className={s.billHeading}><strong>{t("Round", "Ronda", "Pedido")} {index + 1}</strong><span className={s.chip} role="status">{training && order.status==="received" && !order.kitchenConfirmed ? t("Awaiting kitchen confirmation","Pendiente de confirmación de cocina","A aguardar confirmação da cozinha") : STAGES[order.status] ?? order.status}</span></div>
                     <ul className={s.lines}>{order.items.map((item, lineIndex) => <li key={`${item.id}-${lineIndex}`}><span>{item.qty} × {localizeItem(item, lang).name}{item.note && <small>{item.note}</small>}</span><strong>{moneyCents(Math.round(item.price * 100) * item.qty)}</strong></li>)}</ul>
+                    <div className={s.totalLine}><span>{t("Round subtotal","Subtotal de la ronda","Subtotal do pedido")}</span><strong>{moneyCents(order.items.reduce((sum,item)=>sum+Math.round(item.price*100)*item.qty,0))}</strong></div>
                   </li>)}
                 </ol>
               )}
@@ -265,16 +283,20 @@ export default function TableClient({ id }) {
                 <div><dt>{t("Subtotal", "Subtotal", "Subtotal")}</dt><dd>{moneyCents(totals.subtotalCents)}</dd></div>
                 <div><dt>{t("Demo tax", "Impuesto simulado", "Imposto simulado")}</dt><dd>{moneyCents(totals.taxCents)}</dd></div>
                 {totals.paidCents > 0 && <div><dt>{t("Paid","Pagado","Pago")}</dt><dd>{moneyCents(totals.paidCents)}</dd></div>}
-                <div className={s.totalLine}><dt>{table.status === "paid" ? t("Total settled", "Total pagado", "Total pago") : t("Total due", "Total a pagar", "Total a pagar")}</dt><dd>{moneyCents(table.status === "paid" ? totals.totalCents : totals.dueCents)}</dd></div>
+                {table.status==="paid" && <div><dt>{t("Outstanding balance","Saldo pendiente","Saldo em falta")}</dt><dd>{moneyCents(totals.dueCents)}</dd></div>}
+                <div className={s.totalLine}><dt>{table.status === "paid" ? t("Total settled", "Total pagado", "Total pago") : totals.paidCents > 0 ? t("Left to pay", "Queda por pagar", "Falta pagar") : t("Total due", "Total a pagar", "Total a pagar")}</dt><dd>{moneyCents(table.status === "paid" ? totals.totalCents : totals.dueCents)}</dd></div>
               </dl>
               {totals.receipts.length > 0 && <section className={s.receiptList} aria-label={t("Demo receipts","Recibos simulados","Recibos simulados")}>
                 <h3>{t("Demo receipts","Recibos simulados","Recibos simulados")}</h3>
-                <ol className={s.lines}>{totals.receipts.map((receipt) => <li key={receipt.id}><span>{PAYMENTS[receipt.method] ?? t("Demo payment","Pago simulado","Pagamento simulado")}<small>{receipt.kind === "units" ? t("By dish","Por platos","Por pratos") : receipt.kind === "equal" ? t("Equal shares","A partes iguales","Em partes iguais") : t("Full balance","Saldo completo","Saldo total")}{Number.isFinite(Date.parse(receipt.at)) ? ` · ${new Date(receipt.at).toLocaleTimeString(locale,{hour:"numeric",minute:"2-digit"})}` : ""}</small></span><strong>{moneyCents(receipt.amountCents)}</strong></li>)}</ol>
+                <ol className={s.lines}>{totals.receipts.map((receipt, index) => <li key={receipt.id}><span>{PAYMENTS[receipt.method] ?? t("Demo payment","Pago simulado","Pagamento simulado")}<small>{receipt.kind === "units" ? t("By dish","Por platos","Por pratos") : receipt.kind === "equal" ? t("Equal shares","A partes iguales","Em partes iguais") : index > 0 ? t("Remaining balance","Saldo restante","Saldo restante") : t("Full balance","Saldo completo","Saldo total")}{Number.isFinite(Date.parse(receipt.at)) ? ` · ${new Date(receipt.at).toLocaleTimeString(locale,{hour:"numeric",minute:"2-digit"})}` : ""}</small></span><strong>{moneyCents(receipt.amountCents)}</strong></li>)}</ol>
                 <p>{t("No money was collected.","No se cobró nada.","Não foi cobrado nenhum valor.")}</p>
               </section>}
               {table.status === "cash_pending" && <p role="status">{t("Cash requested. The demo counter will mark your tab as settled. No payment is due in real life.", "Has elegido efectivo. La caja de la demo marcará la cuenta como pagada. No hay que pagar nada de verdad.", "Escolheste numerário. A caixa da demonstração vai marcar a conta como paga. Não tens de pagar nada na realidade.")}</p>}
-              {active && totals.dueCents > 0 && (count > 0 && canOrder ? <p>{t("Send or remove the dishes in your draft before settling the tab.", "Envía o elimina los platos del borrador antes de pagar la cuenta.", "Envia ou retira os pratos do rascunho antes de pagares a conta.")}</p> : <Settlement key={table.sessionId} id={id} table={table} action={action} />)}
-              {table.status !== "paid" && <button type="button" className={s.secondary} disabled={table.helpRequested} onClick={() => action(requestHelp, [id, table.sessionId], t("Help requested from the demo staff.", "Aviso enviado al equipo de la demo.", "Pedido de assistência enviado à equipa da demonstração."))}>{table.helpRequested ? t("Help requested", "Aviso enviado", "Assistência pedida") : t("Request help", "Pedir ayuda", "Pedir assistência")}</button>}
+              {active && totals.dueCents > 0 && (count > 0 && canOrder ? <p>{t("Send or remove the dishes in your draft before settling the tab.", "Envía o elimina los platos del borrador antes de pagar la cuenta.", "Envia ou retira os pratos do rascunho antes de pagares a conta.")}</p> : <details key={table.sessionId} className={s.checkout}>
+                <summary className={s.accountButton}>{totals.paidCents > 0 ? t(`Pay the remaining ${moneyCents(totals.dueCents)}`, `Pagar el resto · ${moneyCents(totals.dueCents)}`, `Pagar o restante · ${moneyCents(totals.dueCents)}`) : training ? t("Pay bill · Demo","Pagar cuenta · Demo","Pagar conta · Demo") : t("Pay bill","Pagar cuenta","Pagar conta")}</summary>
+                <Settlement id={id} table={table} action={action} preview={training} />
+              </details>)}
+
             </section>
           </aside>
         </div>
@@ -288,7 +310,7 @@ export default function TableClient({ id }) {
 }
 
 
-function Settlement({ id, table, action }) {
+function Settlement({ id, table, action, preview }) {
   const { lang, t } = useLocale();
   const [mode, setMode] = useState("full");
   const [people, setPeople] = useState(() => Math.max(2, Math.min(12, table.guestCount ?? 2)));
@@ -301,8 +323,33 @@ function Settlement({ id, table, action }) {
   const keys = currentMode === "full" ? [] : slots.filter(line => !line.paid && chosen.includes(line.key)).map(line => line.key);
   const amount = currentMode === "full" ? bill.dueCents : slots.filter(line => keys.includes(line.key)).reduce((sum,line) => sum + line.amountCents, 0);
   const visibleConfirm = confirm?.fingerprint === bill.fingerprint ? confirm : null;
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  async function stripeCommand(name,args){
+    return fetch("/api/table-session",{method:"POST",headers:{Authorization:"Bearer "+sharedToken(),"Content-Type":"application/json"},body:JSON.stringify({name,args,key:"checkout"})});
+  }
+  async function startStripe(){
+    if(busy)return;
+    setBusy(true);setError("");
+    try{
+      const owner=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,"0")).join("");
+      sessionStorage.setItem("rollCheckoutOwner",owner);
+      const back=new URL(location.href);back.hash="open-tab";
+      sessionStorage.setItem("rollCheckoutReturn",back.href);
+      const response=await stripeCommand("stripeCheckout",[id,table.sessionId,{kind:currentMode,keys,people,fingerprint:bill.fingerprint},owner]);
+      if(!response.ok)throw Error();
+      const {url}=await response.json();location.assign(url);
+    }catch{setError(t("Checkout unavailable. Check the sandbox connection and current balance.","Checkout no disponible. Revisa la conexión de pruebas y el saldo actual.","Checkout indisponível. Verifica a ligação de teste e o saldo atual."));setBusy(false);}
+  }
+  useEffect(()=>{
+    const back=new URL(location.href);
+    if(!preview || !back.searchParams.has("checkout_cancel") || !table.checkout)return;
+    back.searchParams.delete("checkout_cancel");history.replaceState(null,"",back);
+    const owner=sessionStorage.getItem("rollCheckoutOwner");
+    if(owner)stripeCommand("cancelStripe",[id,owner]).catch(()=>{});
+  },[preview,id,table.checkout]);
   const canConfirm = amount > 0;
-  const options = [["full",t("Full balance","Saldo completo","Saldo total")],["units",t("By dish","Por platos","Por pratos")],["equal",t("Equal shares","A partes iguales","Em partes iguais")]];
+  const options = [["full",bill.paidCents > 0 ? t("Remaining balance","Saldo pendiente","Saldo em falta") : t("Full balance","Saldo completo","Saldo total")],["units",t("By dish","Por platos","Por pratos")],["equal",t("Equal shares","A partes iguales","Em partes iguais")]];
   const modeCopy = {
     full:t("Pay the outstanding balance.","Paga el saldo pendiente.","Paga o saldo em falta."),
     units:t("Select the units you want to pay for. Prices include demo tax.","Elige las unidades que quieres pagar. Los importes incluyen el impuesto simulado.","Escolhe as unidades que queres pagar. Os valores incluem o imposto simulado."),
@@ -310,7 +357,7 @@ function Settlement({ id, table, action }) {
   };
   return <section className={s.settlement} aria-label={t("Settle the bill","Pagar la cuenta","Pagar a conta")}>
     <h3>{t("Settle the bill","Pagar la cuenta","Pagar a conta")}</h3>
-    <p>{t("The bill is frozen after the first payment. All payments are simulated.","La cuenta se bloquea después del primer pago. Todos los pagos son simulados.","A conta fica fechada a novos pedidos depois do primeiro pagamento. Todos os pagamentos são simulados.")}</p>
+    <p>{preview ? t("Stripe test payment. Choose how to split the bill.", "Pago de prueba con Stripe. Elige cómo repartir la cuenta.", "Pagamento de teste com Stripe. Escolhe como dividir a conta.") : t("The bill is frozen after the first payment. All payments are simulated.","La cuenta se bloquea después del primer pago. Todos los pagos son simulados.","A conta fica fechada a novos pedidos depois do primeiro pagamento. Todos os pagamentos são simulados.")}</p>
     <div className={s.filters} role="group" aria-label={t("Split method","Modo de reparto","Forma de divisão")}>
       {options.map(([kind,name]) => <button key={kind} type="button" disabled={kind !== "full" && Boolean(splitKind && splitKind !== kind)} aria-pressed={kind === currentMode} onClick={() => {setMode(kind);setChosen([]);setConfirm(null);}}>{name}</button>)}
     </div>
@@ -323,7 +370,10 @@ function Settlement({ id, table, action }) {
         <strong>{line.paid ? t("Paid","Pagado","Pago") : moneyCents(line.amountCents)}</strong>
       </label>
     </li>)}</ul>}
-    {visibleConfirm ? <div className={s.payConfirm}>
+    {preview ? <><p className={s.totalLine} aria-live="polite"><span>{t("Selected amount", "Importe seleccionado", "Valor selecionado")}</span><strong>{moneyCents(amount)}</strong></p>
+      {table.checkout && <p role="status">{t("A payment is in progress for this table.","Hay un pago en proceso para esta mesa.","Está em curso um pagamento para esta mesa.")}</p>}
+      <button type="button" className={s.primary} disabled={!canConfirm || busy || !!table.checkout} onClick={startStripe}>{bill.paidCents > 0 && amount === bill.dueCents ? t("Pay the rest","Pagar el resto","Pagar o restante") : t("Pay","Pagar","Pagar")} {moneyCents(amount)} · Stripe Test</button>
+      {error && <p role="alert">{error}</p>}</> : visibleConfirm ? <div className={s.payConfirm}>
       <p>{visibleConfirm.method === "cash" ? t(`Request cash payment for ${moneyCents(visibleConfirm.amount)} at the demo counter?`, `¿Solicitar el pago en efectivo de ${moneyCents(visibleConfirm.amount)} en la caja de la demo?`, `Pedir pagamento em numerário de ${moneyCents(visibleConfirm.amount)} na caixa da demonstração?`) : t(`Simulate an online payment of ${moneyCents(visibleConfirm.amount)}?`,`¿Simular un pago en línea de ${moneyCents(visibleConfirm.amount)}?`,`Simular um pagamento online de ${moneyCents(visibleConfirm.amount)}?`)}</p>
       <button type="button" className={s.primary} onClick={() => {
         if (visibleConfirm.method === "cash") action(requestCash,[id,table.sessionId,visibleConfirm.amount,visibleConfirm.fingerprint],t("Cash payment requested at the demo counter.","Pago en efectivo solicitado en la caja de la demo.","Pagamento em numerário solicitado na caixa da demonstração."),() => setConfirm(null));

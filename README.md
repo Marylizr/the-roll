@@ -104,3 +104,15 @@ partial payment starts to preserve the allocation. Real multi-device
 locking, card processing, receipts for tax purposes, POS integration,
 authentication, table capacity and allergen verification require a proper
 production backend and restaurant-provided information.
+
+### Shared local tables
+
+Build with `npm run build`, then run `python3 scripts/local-tables.py --host YOUR_PRIVATE_IPV4` (Python with Pillow and ReportLab). Open the printed QR hub on the Mac and scan any of the twelve codes from the same Wi-Fi. The other printed URL opens the staff dashboard. These private links share simulated table orders, preparation, receipts and balances in one Node process. Restarting clears the shared room and issues fresh links. Ordinary URLs retain the existing browser-local demo, including its reservation and menu management tools. Menu availability set by shared-room staff also updates across devices. No Vendus or financial transactions are performed.
+
+### Private training connector
+
+Set ROLL_VENDUS_REGISTER, ROLL_VENDUS_STORE and ROLL_VENDUS_ROOM to the private training identifiers for the setup and worker processes. The local Vendus worker checks the configured training register and maps table numbers to the training room. Its SQLite journal records the intent to send before creating a kitchen ticket. An ambiguous response is reconciled by reference; an order without a matching ticket requires staff review. Never resend it based solely on a local “received” status.
+
+The training Checkout uses test-only Stripe credentials from the macOS Keychain. Build scripts/TrainingKey.swift as training-key and stripe-training-key in the private connector directory. Run stripe-setup.py beside its helper with ROLL_STRIPE_TEST_ACCOUNT set to the intended test account ID. It binds to loopback. Keep room.json, receipts, the kitchen journal, QR links and credentials outside the repository. Treat guest QR links and the staff link as access credentials on a trusted local network.
+
+The local Node process reserves a selection before contacting Stripe, uses an idempotency key and records a receipt after reading a completed, paid test Checkout Session from Stripe. A returning or active guest triggers reconciliation; reopening the guest page resumes it. A browser redirect alone never settles a balance. Use the same Wi-Fi and keep the Mac awake. The file-backed room supports a single server process.

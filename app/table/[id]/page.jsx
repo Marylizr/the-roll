@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import TableClient from "./TableClient";
 
-export const metadata = { robots: { index: false, follow: false } };
+export const metadata = { referrer:"no-referrer", robots: { index: false, follow: false } };
 
 export function generateStaticParams() {
   return Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1) }));

@@ -7,7 +7,7 @@ import { ALLERGENS, allergenLabel, getMenuAttributes, getMenuPairing, matchesAll
 export function SmartMenuFilters({ excluded, setExcluded }) {
   const { t } = useLocale();
   return <details className="rounded-xl border border-(--color-gray-border) bg-(--color-dark-alt) p-4">
-    <summary className="cursor-pointer text-sm font-medium text-(--color-accent)">{t("Hide dishes by allergen tag (demo)", "Ocultar platos por etiqueta de alérgeno (demo)", "Ocultar pratos por etiqueta de alergénio (demonstração)")}{excluded.length ? ` · ${excluded.length}` : ""}</summary>
+    <summary className="cursor-pointer text-sm font-medium text-(--color-accent)">{t("Hide dishes by allergen", "Ocultar plato por alérgeno", "Ocultar pratos por alergénio")}{excluded.length ? ` · ${excluded.length}` : ""}</summary>
     <p className="mt-2 !text-xs text-(--color-gray-muted)">{t("Illustrative demo tags only. This hides matches and dishes with unknown tags; it does not identify safe dishes. Ingredients and cross-contact are not verified. Ask staff in a real restaurant.", "Etiquetas orientativas de la demo. Se ocultan las coincidencias y los platos sin información; esto no identifica platos seguros. No se han verificado ingredientes ni contaminación cruzada. En un restaurante real, consulta al personal.", "Etiquetas indicativas da demonstração. São ocultadas as correspondências e os pratos sem informação; isto não identifica pratos seguros. Não foram verificados ingredientes nem contaminação cruzada. Num restaurante real, confirma com a equipa.")}</p>
     <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t("Tags to hide", "Etiquetas que se ocultan", "Etiquetas a ocultar")}>
       {ALLERGENS.map((key) => <button key={key} type="button" aria-pressed={excluded.includes(key)} className={excluded.includes(key) ? "btn-primary !min-h-11 !px-3 !text-xs" : "btn-outline !min-h-11 !px-3 !text-xs"} onClick={() => setExcluded(excluded.includes(key) ? excluded.filter((value) => value !== key) : [...excluded, key])}>{allergenLabel(key, t)}</button>)}
@@ -19,8 +19,11 @@ export function DishDetails({ id }) {
   const { t } = useLocale();
   const { allergens } = getMenuAttributes(id);
   return <div className="mt-2 !text-xs leading-relaxed text-(--color-gray-muted)">
-    <strong>{t("Example allergen tags:", "Etiquetas orientativas:", "Etiquetas indicativas:")}</strong>{" "}
-    {allergens?.length ? allergens.map((key) => allergenLabel(key, t)).join(" · ") : t("Not verified", "Sin verificar", "Por verificar")}
+    {allergens?.length ? (
+      <ul aria-label={t("Allergens", "Alérgenos", "Alergénios")} className="my-1.5 flex list-none flex-wrap gap-1 p-0">
+        {allergens.map(key => <li key={key} className="rounded-full border border-[#63513c] bg-[#2b241c] px-2 py-0.5 !text-xs !leading-4 text-[#ebcfaa]">{allergenLabel(key, t)}</li>)}
+      </ul>
+    ) : t("Not verified", "Sin verificar", "Por verificar")}
     <span className="block">{t("Demo only · Cross-contact unknown", "Solo demo · Contaminación cruzada desconocida", "Apenas demonstração · Contaminação cruzada desconhecida")}</span>
   </div>;
 }
