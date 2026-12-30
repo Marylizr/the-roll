@@ -1,3 +1,5 @@
+import {syncKitchen} from "@/lib/cloudKitchen";
+import {cloudConfig,loadRoom,saveRoom} from "@/lib/cloudTables";
 import {beginCheckout,syncCheckout,checkoutOwner} from "@/lib/stripeTraining";
 import {readFileSync,writeFileSync,existsSync,renameSync} from "node:fs";
 import {tableActions} from "@/lib/tableRules";
@@ -9,14 +11,15 @@ const catalog=new Set(MENU_GROUPS.flatMap(([, , items])=>items.map(item=>item.id
 const guest=new Set(["openTable","sendRound","requestHelp","payOnline","requestCash"]);
 const staff=new Set([...guest,"advanceOrder","clearHelp","confirmCash","resetTable","setGuestCount"]);
 let roomConfig;
-function context(req){
+async function context(req){
   const path=process.env.ROLL_LOCAL_ROOM;
-  if(!path)return null;
+  if(!path && !process.env.ROLL_ROOM_SECRET)return null;
   const token=/^Bearer (\S+)$/.exec(req.headers.get("authorization") || "")?.[1];
   if(!token)return null;
-  const config=roomConfig ??= JSON.parse(readFileSync(path,"utf8"));
+  const config=roomConfig ??= (path ? JSON.parse(readFileSync(path,"utf8")) : cloudConfig());
   const scope=token===config.staff?"staff":TABLE_IDS.find(id=>config.tables[id]===token);
   if(!scope)return null;
+  if(config.cloud)return loadRoom(config,scope);
   let db=globalThis.__rollShared;
   if(!db){
     const saved=config.stateFile && existsSync(config.stateFile)?JSON.parse(readFileSync(config.stateFile,"utf8")):{};
@@ -24,13 +27,16 @@ function context(req){
   }
   return {db,scope,config};
 }
-function persist({db,config}){
+async function persist(room){
+  if(room.config.cloud)return saveRoom(room);
+  const {db,config}=room;
   if(!config.stateFile)return;
   const temp=config.stateFile+".new";
   writeFileSync(temp,JSON.stringify({...db,seen:[...db.seen],soldOut:[...db.soldOut]}),{mode:0o600});
   renameSync(temp,config.stateFile);
 }
 function available(config,id){
+  if(config.cloud)return Boolean(process.env.ROLL_VENDUS_CONFIG);
   if(!config.training)return true;
   try{
     const health=JSON.parse(readFileSync(config.healthFile,"utf8"));
@@ -51,8 +57,11 @@ function view({db,scope,config},status=200){
 const denied=()=>new Response(null,{status:403});
 const nextPoll=new Map();
 export async function GET(req){
-  const room=context(req);if(!room)return denied();
+  const room=await context(req);if(!room)return denied();
   const id=room.scope;
+  if(room.config.cloud && id!=="staff"){
+    try{await syncKitchen(room,id,persist);}catch{return view(await context(req));}
+  }
   if(room.config.training && room.db.tables[id]?.checkout && Date.now()>(nextPoll.get(id)||0)){
     nextPoll.set(id,Date.now()+2500);
     try{await syncCheckout(room,id,persist);}catch{/* Keep the reservation until Stripe confirms its state. */}
@@ -60,7 +69,7 @@ export async function GET(req){
   return view(room);
 }
 export async function POST(req){
-  const room=context(req);if(!room)return denied();
+  const room=await context(req);if(!room)return denied();
   const {db,scope}=room;
   if(Number(req.headers.get("content-length"))>64000)return denied();
   let cmd;
@@ -87,20 +96,13 @@ export async function POST(req){
       if(scope!=="staff" || !room.config.worker || req.headers.get("x-training-worker")!==room.config.worker)return denied();
       const order=db.tables[id]?.orders.find(item=>item.id===args[1]);
       if(!order)return view(room,409);
-      if(!order.kitchenConfirmed){order.kitchenConfirmed=true;db.revision++;persist(room);}
+      if(!order.kitchenConfirmed){order.kitchenConfirmed=true;db.revision++;await persist(room);}
       return view(room);
     }
     if(name==="stripeCheckout" || name==="cancelStripe"){
       if(scope!==id || !TABLE_IDS.includes(id))return denied();
       try{
-        if(name==="confirmKitchen"){
-      if(scope!=="staff" || !room.config.worker || req.headers.get("x-training-worker")!==room.config.worker)return denied();
-      const order=db.tables[id]?.orders.find(item=>item.id===args[1]);
-      if(!order)return view(room,409);
-      if(!order.kitchenConfirmed){order.kitchenConfirmed=true;db.revision++;persist(room);}
-      return view(room);
-    }
-    if(name==="stripeCheckout")return await beginCheckout(room,id,args[1],args[2],args[3],persist);
+        if(name==="stripeCheckout")return await beginCheckout(room,id,args[1],args[2],args[3],persist);
         if(!args[1] || db.tables[id]?.checkout?.owner!==checkoutOwner(args[1]))return denied();
         await syncCheckout(room,id,persist,true);return view(room);
       }catch{return new Response(null,{status:503});}
@@ -114,7 +116,7 @@ export async function POST(req){
     if(scope!=="staff"||!catalog.has(args[0])||typeof args[1]!=="boolean")return denied();
     if(db.soldOut.has(id)!==args[1]){
       if(args[1])db.soldOut.add(id);else db.soldOut.delete(id);
-      db.revision++;persist(room);
+      db.revision++;await persist(room);
     }
     return view(room);
   }
@@ -134,5 +136,9 @@ export async function POST(req){
       db.revision++;return true;
     }});
   if(!ops[name](...args))return view(room,409);
-  db.seen.set(receiptKey,signature);persist(room);return view(room);
+  db.seen.set(receiptKey,signature);await persist(room);
+  if(room.config.cloud && name==="sendRound"){
+    try{await syncKitchen(room,id,persist);}catch{return view(await context(req));}
+  }
+  return view(room);
 }
