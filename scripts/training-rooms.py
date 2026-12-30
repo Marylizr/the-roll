@@ -114,6 +114,10 @@ def work_round(key, db, table, remote_table, order, products):
     stage=remote.get("status")
     if stage not in MAPPING: return
     for field, expected in (("order_id", oid), ("reference", ref)):
+        # Vendus returns numeric zero for a missing delivery reference.
+        # Only accept that sentinel when its order_id identifies this exact round.
+        if field == "reference" and remote.get(field) in (0, "0") and remote.get("order_id") == oid:
+            continue
         if remote.get(field) not in (None, "", expected):
             raise ValueError("Referencia de pedido distinta")
     if not order.get("kitchenConfirmed"):
